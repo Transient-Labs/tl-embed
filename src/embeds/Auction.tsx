@@ -1,0 +1,647 @@
+import { web3Config } from "@/components/Web3Provider";
+import { Address, ListingType } from "@/lib/types";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import {
+  formatEther,
+  parseAbi,
+  parseAbiItem,
+  parseEther,
+  zeroAddress,
+} from "viem";
+import { useAccount } from "wagmi";
+import {
+  getBlock,
+  getPublicClient,
+  readContract,
+  switchChain,
+  waitForTransactionReceipt,
+  writeContract,
+} from "wagmi/actions";
+import dayjs from "dayjs";
+import { Caption, Title3, Paragraph, Title4 } from "@/components/ui/typography";
+import { AddressDisplay } from "@/components/AddressDisplay";
+import { Countdown } from "@/components/Countdown";
+import { Button } from "@/components/ui/button";
+import { useModal } from "connectkit";
+import { Component } from "@/components/Component";
+import { chainIdToName } from "@/lib/utils";
+import { LoaderCircleIcon, SquareArrowOutUpRightIcon } from "lucide-react";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { knownPhrases } from "@/lib/constants";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  triggerAuctionBidEvent,
+  triggerAuctionSettleEvent,
+  triggerBuyNowEvent,
+} from "@/lib/events";
+
+const AuctionComponent = ({
+  chainId,
+  contractAddress,
+  tokenId,
+  auctionHouseAddress,
+}: {
+  chainId: number;
+  contractAddress: string;
+  tokenId: number;
+  auctionHouseAddress: string;
+}) => {
+  const { address, chainId: currentChainId } = useAccount();
+  const { setOpen: openCkModal } = useModal();
+  const [saleState, setSaleState] = useState<
+    "NA" | "UPCOMING" | "LIVE" | "ENDED"
+  >("NA");
+  const [priceLabel, setPriceLabel] = useState("");
+  const [priceToShow, setPriceToShow] = useState("");
+  const [countdownTimestamp, setCountdownTimestamp] = useState<number | null>(
+    null
+  );
+  const [open, setOpen] = useState(false);
+  const [bid, setBid] = useState<bigint | null>(null);
+  const [minBid, setMinBid] = useState<bigint | null>(null);
+  const [transacting, setTransacting] = useState(false);
+
+  const resolveDurationString = (seconds: number): string => {
+    const hours = Math.floor(seconds / 3600);
+    if (hours > 48) {
+      return `${hours / 24} day`;
+    }
+    return `${hours} hour`;
+  };
+
+  const { data: listing } = useQuery({
+    queryKey: [
+      chainId,
+      contractAddress,
+      tokenId,
+      auctionHouseAddress,
+      "auction-lookup",
+    ],
+    queryFn: async () => {
+      const r = await readContract(web3Config, {
+        address: auctionHouseAddress as Address,
+        abi: parseAbi([
+          "function getListing(address nftAddress, uint256 tokenId) view returns ((uint8 type_, bool zeroProtocolFee, address seller, address payoutReceiver, address currencyAddress, uint256 openTime, uint256 reservePrice, uint256 buyNowPrice, uint256 startTime, uint256 duration, address recipient, address highestBidder, uint256 highestBid, uint256 id))",
+        ]),
+        functionName: "getListing",
+        args: [contractAddress as Address, BigInt(tokenId)],
+        chainId,
+      });
+
+      const l = {
+        ...r,
+        startTime: Number(r.startTime),
+        openTime: Number(r.openTime),
+        duration: Number(r.duration),
+        type_: r.type_ as ListingType, // eslint-disable-line no-underscore-dangle
+      };
+
+      // set states
+      if (l.seller === zeroAddress) {
+        setSaleState("NA");
+        setPriceLabel("");
+        setCountdownTimestamp(null);
+        setPriceToShow("");
+      } else {
+        const now = dayjs().unix();
+        if (now < l.openTime) {
+          setSaleState("UPCOMING");
+          setCountdownTimestamp(l.openTime);
+          if (l.type_ === ListingType.BUY_NOW) {
+            setPriceLabel("Price");
+            setPriceToShow(formatEther(l.buyNowPrice));
+          } else {
+            setPriceLabel("Reserve Price");
+            setPriceToShow(formatEther(l.reservePrice));
+          }
+        } else if (l.startTime && now > l.startTime + l.duration) {
+          setSaleState("ENDED");
+          setPriceLabel("Winning Bid");
+          setCountdownTimestamp(null);
+          setPriceToShow(formatEther(l.highestBid));
+        } else {
+          setSaleState("LIVE");
+          // set price label
+          if (l.highestBidder !== zeroAddress) {
+            setPriceLabel("Current Bid");
+            setPriceToShow(formatEther(l.highestBid));
+          } else {
+            if (l.type_ === ListingType.BUY_NOW) {
+              setPriceLabel("Price");
+              setPriceToShow(formatEther(l.buyNowPrice));
+            } else {
+              setPriceLabel("Reserve Price");
+              setPriceToShow(formatEther(l.reservePrice));
+            }
+          }
+          // set countdown timestamp
+          if (l.startTime) {
+            setCountdownTimestamp(l.startTime + l.duration);
+          }
+        }
+      }
+
+      return l;
+    },
+    refetchInterval: 10_000,
+  });
+
+  const { data: bids } = useQuery({
+    queryKey: [
+      chainId,
+      contractAddress,
+      tokenId,
+      auctionHouseAddress,
+      "auction-history",
+    ],
+    queryFn: async () => {
+      const client = getPublicClient(web3Config, { chainId });
+      if (!client) return [];
+
+      const latestBlock = await getBlock(web3Config, {
+        blockTag: "latest",
+      });
+
+      const allLogs = await client.getLogs({
+        address: auctionHouseAddress as Address,
+        event: parseAbiItem([
+          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
+          "event AuctionBid(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
+        ]),
+        args: {
+          nftAddress: contractAddress as Address,
+          tokenId: BigInt(tokenId),
+        },
+        fromBlock: latestBlock.number - BigInt(50000),
+        toBlock: "latest",
+      });
+
+      const logs = allLogs.filter(
+        (log) => log.args.listing?.id === listing?.id
+      );
+
+      return logs;
+    },
+    enabled: !!listing,
+    refetchInterval: 10_000,
+  });
+
+  useEffect(() => {
+    if (listing) {
+      if (listing.highestBidder === zeroAddress) {
+        setMinBid(listing.reservePrice);
+      } else {
+        readContract(web3Config, {
+          address: auctionHouseAddress as Address,
+          abi: parseAbi([
+            "function getNextBid(address nftAddress, uint256 tokenId) view returns (uint256)",
+          ]),
+          functionName: "getNextBid",
+          args: [contractAddress as Address, BigInt(tokenId)],
+          chainId,
+        }).then((value) => {
+          setMinBid(value as bigint);
+        });
+      }
+    }
+  }, [listing]);
+
+  async function sendBid() {
+    if (!address) return;
+    if (!bid) return;
+
+    if (currentChainId !== chainId) {
+      try {
+        await switchChain(web3Config, { chainId });
+      } catch {
+        toast.error("Something when wrong when trying to switch chains");
+      }
+    }
+
+    try {
+      setTransacting(true);
+      const txHash = await writeContract(web3Config, {
+        address: auctionHouseAddress as Address,
+        abi: parseAbi([
+          "function bid(address nftAddress, uint256 tokenId, address recipient, uint256 amount) payable",
+        ]),
+        functionName: "bid",
+        args: [contractAddress as Address, BigInt(tokenId), address, bid],
+        value: bid,
+        chainId,
+      });
+
+      const { status } = await waitForTransactionReceipt(web3Config, {
+        hash: txHash,
+      });
+
+      setTimeout(() => setTransacting(false), 500);
+
+      if (status === "reverted") {
+        toast.error("Transaction reverted, please try again");
+      } else {
+        toast.success("You are the highest bidder!");
+        setBid(null);
+        setOpen(false);
+        triggerAuctionBidEvent({
+          sender: address,
+          chainId,
+          contractAddress: contractAddress as Address,
+          tokenId,
+        });
+      }
+    } catch (e) {
+      setTransacting(false);
+      // @ts-ignore
+      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
+        // @ts-ignore
+        toast.error(e.message);
+      } else {
+        knownPhrases.forEach((phrase) => {
+          // @ts-ignore
+          if (e.message.includes(phrase.phrase) && phrase.message) {
+            toast.error(phrase.message);
+          }
+        });
+      }
+    }
+  }
+
+  async function sendBuyNow() {
+    if (!address) return;
+    if (!listing) return;
+
+    if (currentChainId !== chainId) {
+      try {
+        await switchChain(web3Config, { chainId });
+      } catch {
+        toast.error("Something when wrong when trying to switch chains");
+      }
+    }
+
+    try {
+      setTransacting(true);
+      const txHash = await writeContract(web3Config, {
+        address: auctionHouseAddress as Address,
+        abi: parseAbi([
+          "function buyNow(address nftAddress, uint256 tokenId, address recipient) payable",
+        ]),
+        functionName: "buyNow",
+        args: [contractAddress as Address, BigInt(tokenId), address],
+        value: listing.buyNowPrice,
+        chainId,
+      });
+
+      const { status } = await waitForTransactionReceipt(web3Config, {
+        hash: txHash,
+      });
+
+      setTimeout(() => setTransacting(false), 500);
+
+      if (status === "reverted") {
+        toast.error("Transaction reverted, please try again");
+      } else {
+        toast.success("You own this piece!");
+        setOpen(false);
+        triggerBuyNowEvent({
+          sender: address,
+          chainId,
+          contractAddress: contractAddress as Address,
+          tokenId,
+        });
+      }
+    } catch (e) {
+      setTransacting(false);
+      // @ts-ignore
+      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
+        // @ts-ignore
+        toast.error(e.message);
+      } else {
+        knownPhrases.forEach((phrase) => {
+          // @ts-ignore
+          if (e.message.includes(phrase.phrase) && phrase.message) {
+            toast.error(phrase.message);
+          }
+        });
+      }
+    }
+  }
+
+  async function sendSettleAuction() {
+    if (!address) return;
+
+    if (currentChainId !== chainId) {
+      try {
+        await switchChain(web3Config, { chainId });
+      } catch {
+        toast.error("Something when wrong when trying to switch chains");
+      }
+    }
+
+    try {
+      setTransacting(true);
+      const txHash = await writeContract(web3Config, {
+        address: auctionHouseAddress as Address,
+        abi: parseAbi([
+          "function settleAuction(address nftAddress, uint256 tokenId)",
+        ]),
+        functionName: "settleAuction",
+        args: [contractAddress as Address, BigInt(tokenId)],
+        chainId,
+      });
+
+      const { status } = await waitForTransactionReceipt(web3Config, {
+        hash: txHash,
+      });
+
+      setTimeout(() => setTransacting(false), 500);
+
+      if (status === "reverted") {
+        toast.error("Transaction reverted, please try again");
+      } else {
+        toast.success("Auction settled!");
+        setOpen(false);
+        triggerAuctionSettleEvent({
+          sender: address,
+          chainId,
+          contractAddress: contractAddress as Address,
+          tokenId,
+        });
+      }
+    } catch (e) {
+      setTransacting(false);
+      // @ts-ignore
+      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
+        // @ts-ignore
+        toast.error(e.message);
+      } else {
+        knownPhrases.forEach((phrase) => {
+          // @ts-ignore
+          if (e.message.includes(phrase.phrase) && phrase.message) {
+            toast.error(phrase.message);
+          }
+        });
+      }
+    }
+  }
+
+  return saleState === "NA" || !listing ? null : (
+    <>
+      <div className="p-4 border-(length:--border-width) border-border rounded-lg w-full sm:w-96 max-w-full bg-background flex flex-col gap-y-4 tl-auction-root">
+        <div className="tl-auction-top-section">
+          <div>
+            <Caption className="tl-auction-price-label">{priceLabel}</Caption>
+            <Title3 className="tl-auction-price-display">
+              {priceToShow} ETH
+            </Title3>
+          </div>
+          {listing.highestBidder !== zeroAddress && (
+            <div className="mt-2 tl-auction-highest-bidder-section">
+              {saleState === "LIVE" && (
+                <>
+                  <Caption className="tl-auction-highest-bidder-label">
+                    Highest Bidder
+                  </Caption>
+                  <Paragraph className="tl-auction-highest-bidder-display">
+                    <AddressDisplay address={listing.highestBidder} />
+                  </Paragraph>
+                </>
+              )}
+              {saleState === "ENDED" && (
+                <>
+                  <Caption className="tl-auction-highest-bidder-label">
+                    Winning Bidder
+                  </Caption>
+                  <Paragraph className="tl-auction-highest-bidder-display">
+                    <AddressDisplay address={listing.highestBidder} />
+                  </Paragraph>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        {address ? (
+          <>
+            {saleState === "LIVE" && (
+              <div className="w-full flex flex-col gap-y-2 tl-auction-button-group">
+                {listing.type_ !== ListingType.BUY_NOW && (
+                  <Button
+                    className="tl-auction-submit-bid-button"
+                    onClick={() => {
+                      setOpen(true);
+                    }}
+                  >
+                    Submit a Bid
+                  </Button>
+                )}
+                {[
+                  ListingType.RESERVE_AUCTION_PLUS_BUY_NOW,
+                  ListingType.BUY_NOW,
+                ].includes(listing.type_) && (
+                  <Button
+                    className="tl-auction-buy-now-button"
+                    variant={
+                      listing.type_ === ListingType.BUY_NOW
+                        ? "default"
+                        : "outline"
+                    }
+                    disabled={transacting}
+                    onClick={sendBuyNow}
+                  >
+                    Buy Now
+                    {listing.type_ ===
+                      ListingType.RESERVE_AUCTION_PLUS_BUY_NOW &&
+                      ` (${formatEther(listing.buyNowPrice)} ETH)`}
+                  </Button>
+                )}
+              </div>
+            )}
+            {saleState === "ENDED" && (
+              <Button
+                className="tl-auction-settle-button"
+                disabled={transacting}
+                onClick={sendSettleAuction}
+              >
+                Settle Auction
+              </Button>
+            )}
+          </>
+        ) : (
+          <Button
+            onClick={() => {
+              openCkModal(true);
+            }}
+            className="tl-auction-connect-button"
+          >
+            Connect Wallet
+          </Button>
+        )}
+        {[
+          ListingType.RESERVE_AUCTION,
+          ListingType.RESERVE_AUCTION_PLUS_BUY_NOW,
+        ].includes(listing.type_) &&
+          saleState === "LIVE" && (
+            <Caption className="tl-auction-duration-caption">
+              Submitting a bid will start a{" "}
+              {resolveDurationString(listing.duration)} auction
+            </Caption>
+          )}
+        <div className="w-full flex justify-between tl-auction-bottom-text">
+          <a
+            href={`https://transient.xyz/nfts/${chainIdToName(
+              chainId
+            )}/${contractAddress}/${tokenId}`}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            <Caption className="hover:underline underline-offset-2 flex gap-x-1 items-center tl-auction-view-on-transient">
+              View on Transient
+              <SquareArrowOutUpRightIcon className="size-3" />
+            </Caption>
+          </a>
+          {bids && bids.length > 0 && (
+            <Dialog>
+              <DialogTrigger>
+                <Caption className="cursor-pointer hover:underline underline-offset-2 tl-auction-bids-caption">
+                  View Bids
+                </Caption>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle className="tl-auction-history-title">
+                    Bidding History
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="w-full flex flex-col gap-y-2 mt-4 tl-auction-history">
+                  {bids
+                    .sort((a, b) =>
+                      b.args.listing?.highestBid! > a.args.listing?.highestBid!
+                        ? 1
+                        : -1
+                    )
+                    .map((bid) => (
+                      <div
+                        className="w-full flex justify-between pb-1 border-b border-border/20 tl-auction-bid"
+                        key={`${bid.transactionHash}-${bid.transactionIndex}`}
+                      >
+                        <a
+                          href={`https://etherscan.io/address/${bid.args.sender}`}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                        >
+                          <Paragraph className="tl-auction-history-address">
+                            <AddressDisplay address={bid.args.sender!} />
+                          </Paragraph>
+                        </a>
+                        <Paragraph className="tl-auction-history-bid">
+                          {formatEther(bid.args.listing?.highestBid!)} ETH
+                        </Paragraph>
+                      </div>
+                    ))}
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="tl-auction-bid-modal-title">
+                Submit a Bid
+              </DialogTitle>
+            </DialogHeader>
+            <div className="w-full">
+              <div className="w-full flex gap-2">
+                <div className="relative w-full">
+                  <Input
+                    type="number"
+                    className="tl-auction-bid-input"
+                    placeholder={formatEther(minBid || BigInt(0))}
+                    onChange={(e) => {
+                      setBid(parseEther(e.target.value));
+                    }}
+                  />
+                  <Paragraph className="absolute right-2 top-1/2 -translate-y-1/2 text-foreground/50">
+                    ETH
+                  </Paragraph>
+                </div>
+                <Button
+                  className="tl-auction-bid-button"
+                  disabled={!bid || !minBid || bid < minBid || transacting}
+                  onClick={sendBid}
+                >
+                  Bid
+                </Button>
+              </div>
+              <Caption className="mt-4 tl-auction-min-bid">
+                Minimum Bid: {formatEther(minBid || BigInt(0))} ETH
+              </Caption>
+            </div>
+          </DialogContent>
+        </Dialog>
+        <AlertDialog open={transacting}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="tl-transaction-dialog-title">
+                Transaction In Progress
+              </AlertDialogTitle>
+            </AlertDialogHeader>
+            <div className="w-full flex flex-col justify-center items-center gap-y-4 tl-transaction-dialog-content">
+              <LoaderCircleIcon className="animate-spin size-20" />
+              <Paragraph>Transaction pending...</Paragraph>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+      <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-96 max-w-full bg-background tl-auction-countdown-root">
+        {countdownTimestamp && (
+          <div>
+            <Caption className="tl-auction-countdown-label">
+              Auction {saleState === "UPCOMING" ? "opens" : "ends"}
+            </Caption>
+            <Title4 className="font-mono tl-auction-countdown">
+              <Countdown endTime={countdownTimestamp} />
+            </Title4>
+          </div>
+        )}
+      </div>
+    </>
+  );
+};
+
+export const Auction = ({
+  chainId,
+  contractAddress,
+  tokenId,
+  auctionHouseAddress,
+}: {
+  chainId: number;
+  contractAddress: string;
+  tokenId: number;
+  auctionHouseAddress: string;
+}) => {
+  return (
+    <Component>
+      <AuctionComponent
+        chainId={chainId}
+        contractAddress={contractAddress}
+        tokenId={tokenId}
+        auctionHouseAddress={auctionHouseAddress}
+      />
+    </Component>
+  );
+};

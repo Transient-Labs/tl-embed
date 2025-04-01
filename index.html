@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vite + React + TS</title>
+  <style>
+    html {
+      background-color: white;
+      margin: 1rem;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      row-gap: 1rem;
+    }
+  </style>
+  <script>
+    window.tlConfig = {
+      mode: "light"
+    }
+  </script>
+  <script type="module" src="/src/main.tsx"></script>
+
+</head>
+
+<body>
+  <tl-connect-button variant="outline"></tl-connect-button>
+  <tl-auction chain-id="8453" contract-address="0x2b4b2d47c8db371b006e3df14245c12193a185dc" token-id="1"
+    auction-house-address="0x6f66b95a0c512f3497fb46660e0bc3b94b989f8d"></tl-auction>
+</body>
+
+</html>
