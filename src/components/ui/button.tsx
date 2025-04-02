@@ -10,22 +10,22 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 tl-button-default",
         destructive:
-          "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60 tl-button-destructive",
         outline:
-          "border-(length:--border-width) bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground",
+          "border-(length:--border-width) bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground tl-button-outline",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+          "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80 tl-button-secondary",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
+          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 tl-button-ghost",
+        link: "text-primary underline-offset-4 hover:underline tl-button-link",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
+        default: "h-9 px-4 py-2 has-[>svg]:px-3 tl-button-size-default",
+        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5 tl-button-size-sm",
+        lg: "h-10 rounded-md px-6 has-[>svg]:px-4 tl-button-size-lg",
+        icon: "size-9 tl-button-size-icon",
       },
     },
     defaultVariants: {

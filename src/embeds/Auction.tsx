@@ -507,7 +507,7 @@ const AuctionComponent = ({
               {resolveDurationString(listing.duration)} auction
             </Caption>
           )}
-        <div className="w-full flex justify-between tl-auction-bottom-text">
+        <div className="w-full flex justify-between tl-auction-bottom-text-section">
           <a
             href={`https://transient.xyz/nfts/${chainIdToName(
               chainId
@@ -515,7 +515,7 @@ const AuctionComponent = ({
             target="_blank"
             rel="noreferrer noopener"
           >
-            <Caption className="hover:underline underline-offset-2 flex gap-x-1 items-center tl-auction-view-on-transient">
+            <Caption className="hover:underline underline-offset-2 flex gap-x-1 items-center tl-auction-view-on-transient-text">
               View on Transient
               <SquareArrowOutUpRightIcon className="size-3" />
             </Caption>
@@ -533,7 +533,7 @@ const AuctionComponent = ({
                     Bidding History
                   </DialogTitle>
                 </DialogHeader>
-                <div className="w-full flex flex-col gap-y-2 mt-4 tl-auction-history max-h-[60vh] overflow-y-auto">
+                <div className="w-full flex flex-col gap-y-2 mt-4 max-h-[60vh] overflow-y-auto tl-auction-history-group">
                   {bids
                     .sort((a, b) =>
                       b.args.listing?.highestBid! > a.args.listing?.highestBid!
@@ -550,11 +550,11 @@ const AuctionComponent = ({
                           target="_blank"
                           rel="noreferrer noopener"
                         >
-                          <Paragraph className="tl-auction-history-address">
+                          <Paragraph className="tl-auction-history-bid-address">
                             <AddressDisplay address={bid.args.sender!} />
                           </Paragraph>
                         </a>
-                        <Paragraph className="tl-auction-history-bid">
+                        <Paragraph className="tl-auction-history-bid-value">
                           {formatEther(bid.args.listing?.highestBid!)} ETH
                         </Paragraph>
                       </div>
@@ -567,12 +567,12 @@ const AuctionComponent = ({
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle className="tl-auction-bid-modal-title">
+              <DialogTitle className="tl-auction-bid-title">
                 Submit a Bid
               </DialogTitle>
             </DialogHeader>
-            <div className="w-full">
-              <div className="w-full flex gap-2">
+            <div className="w-full tl-auction-bid-root">
+              <div className="w-full flex gap-2 tl-auction-bid-input-group">
                 <div className="relative w-full">
                   <Input
                     type="number"
@@ -603,24 +603,26 @@ const AuctionComponent = ({
         <AlertDialog open={transacting}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle className="hidden tl-transaction-dialog-title">
+              <AlertDialogTitle className="hidden tl-auction-tx-title">
                 Please Wait
               </AlertDialogTitle>
             </AlertDialogHeader>
-            <div className="w-full flex flex-col justify-center items-center gap-y-4 tl-transaction-dialog-content">
-              <LoaderCircleIcon className="animate-spin size-20" />
-              <Paragraph>Transaction pending...</Paragraph>
+            <div className="w-full flex flex-col justify-center items-center gap-y-4 tl-auction-tx-dialog-root">
+              <LoaderCircleIcon className="animate-spin size-20 tl-auction-tx-spinner" />
+              <Paragraph className="tl-auction-tx-text">
+                Transaction pending...
+              </Paragraph>
             </div>
           </AlertDialogContent>
         </AlertDialog>
       </div>
       <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-96 max-w-full bg-background tl-auction-countdown-root">
         {countdownTimestamp && (
-          <div className="w-full flex justify-between items-center tl-auction-countdown-container">
+          <div className="w-full flex justify-between items-center tl-auction-countdown-text-group">
             <Caption className="tl-auction-countdown-label">
               Auction {saleState === "UPCOMING" ? "opens" : "ends"}
             </Caption>
-            <Title4 className="font-mono tl-auction-countdown">
+            <Title4 className="font-mono tl-auction-countdown-time">
               <Countdown endTime={countdownTimestamp} />
             </Title4>
           </div>
