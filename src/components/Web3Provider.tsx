@@ -77,16 +77,25 @@ const connectKitProps = {
   },
 };
 
-export const Web3Provider = ({ children }: { children: ReactNode }) => {
+export const Web3Provider = ({
+  children,
+  sendWalletEvents,
+}: {
+  children: ReactNode;
+  sendWalletEvents?: boolean;
+}) => {
   return (
     <WagmiProvider config={web3Config}>
       <QueryClientProvider client={queryClient}>
         <ConnectKitProvider
           {...connectKitProps}
-          onConnect={({ address }) =>
-            triggerWalletConnectEvent({ address: address as Address })
-          }
-          onDisconnect={triggerWalletDisconnectEvent}
+          onConnect={({ address }) => {
+            if (sendWalletEvents)
+              triggerWalletConnectEvent({ address: address as Address });
+          }}
+          onDisconnect={() => {
+            if (sendWalletEvents) triggerWalletDisconnectEvent();
+          }}
         >
           {children}
         </ConnectKitProvider>

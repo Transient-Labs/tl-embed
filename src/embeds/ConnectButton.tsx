@@ -15,7 +15,7 @@ export const ConnectButton = ({
     | "link";
 }) => {
   return (
-    <Component>
+    <Component sendWalletEvents={true}>
       <ConnectKitButton.Custom>
         {({ isConnected, show, address, ensName }) => {
           return (

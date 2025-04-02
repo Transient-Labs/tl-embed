@@ -2,6 +2,7 @@ import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { version } from './package.json'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -14,9 +15,9 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        entryFileNames: `assets/[name].js`,
-        chunkFileNames: `assets/[name].js`,
-        assetFileNames: `assets/[name].[ext]`,
+        entryFileNames: `v${version}/[name].js`,
+        chunkFileNames: `v${version}/[name].js`,
+        assetFileNames: `v${version}/[name].[ext]`,
       },
     }
   }

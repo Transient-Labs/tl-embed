@@ -22,3 +22,20 @@ export enum ListingType {
   RESERVE_AUCTION_PLUS_BUY_NOW = 3,
   BUY_NOW = 4,
 }
+
+export interface Listing {
+  type_: ListingType;
+  zeroProtocolFee: boolean;
+  seller: Address;
+  payoutReceiver: Address;
+  currencyAddress: Address;
+  openTime: number;
+  reservePrice: bigint;
+  buyNowPrice: bigint;
+  startTime: number;
+  duration: number;
+  recipient: Address;
+  highestBidder: Address;
+  highestBid: bigint;
+  id: bigint;
+}

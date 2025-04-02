@@ -174,6 +174,7 @@ const AuctionComponent = ({
 
       const latestBlock = await getBlock(web3Config, {
         blockTag: "latest",
+        chainId,
       });
 
       const allLogs = await client.getLogs({
@@ -247,6 +248,7 @@ const AuctionComponent = ({
 
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
+        chainId,
       });
 
       setTimeout(() => setTransacting(false), 500);
@@ -262,6 +264,7 @@ const AuctionComponent = ({
           chainId,
           contractAddress: contractAddress as Address,
           tokenId,
+          listing,
         });
       }
     } catch (e) {
@@ -308,6 +311,7 @@ const AuctionComponent = ({
 
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
+        chainId,
       });
 
       setTimeout(() => setTransacting(false), 500);
@@ -322,6 +326,7 @@ const AuctionComponent = ({
           chainId,
           contractAddress: contractAddress as Address,
           tokenId,
+          listing,
         });
       }
     } catch (e) {
@@ -366,6 +371,7 @@ const AuctionComponent = ({
 
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
+        chainId,
       });
 
       setTimeout(() => setTransacting(false), 500);
@@ -380,6 +386,7 @@ const AuctionComponent = ({
           chainId,
           contractAddress: contractAddress as Address,
           tokenId,
+          listing,
         });
       }
     } catch (e) {
@@ -410,24 +417,24 @@ const AuctionComponent = ({
             </Title3>
           </div>
           {listing.highestBidder !== zeroAddress && (
-            <div className="mt-2 tl-auction-highest-bidder-section">
+            <div className="mt-1 tl-auction-highest-bidder-section">
               {saleState === "LIVE" && (
                 <>
-                  <Caption className="tl-auction-highest-bidder-label">
+                  {/* <Caption className="tl-auction-highest-bidder-label">
                     Highest Bidder
+                  </Caption> */}
+                  <Caption className="tl-auction-highest-bidder-display">
+                    by <AddressDisplay address={listing.highestBidder} />
                   </Caption>
-                  <Paragraph className="tl-auction-highest-bidder-display">
-                    <AddressDisplay address={listing.highestBidder} />
-                  </Paragraph>
                 </>
               )}
               {saleState === "ENDED" && (
                 <>
-                  <Caption className="tl-auction-highest-bidder-label">
+                  {/* <Caption className="tl-auction-highest-bidder-label">
                     Winning Bidder
-                  </Caption>
+                  </Caption> */}
                   <Paragraph className="tl-auction-highest-bidder-display">
-                    <AddressDisplay address={listing.highestBidder} />
+                    by <AddressDisplay address={listing.highestBidder} />
                   </Paragraph>
                 </>
               )}
@@ -526,7 +533,7 @@ const AuctionComponent = ({
                     Bidding History
                   </DialogTitle>
                 </DialogHeader>
-                <div className="w-full flex flex-col gap-y-2 mt-4 tl-auction-history">
+                <div className="w-full flex flex-col gap-y-2 mt-4 tl-auction-history max-h-[60vh] overflow-y-auto">
                   {bids
                     .sort((a, b) =>
                       b.args.listing?.highestBid! > a.args.listing?.highestBid!
@@ -596,8 +603,8 @@ const AuctionComponent = ({
         <AlertDialog open={transacting}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle className="tl-transaction-dialog-title">
-                Transaction In Progress
+              <AlertDialogTitle className="hidden tl-transaction-dialog-title">
+                Please Wait
               </AlertDialogTitle>
             </AlertDialogHeader>
             <div className="w-full flex flex-col justify-center items-center gap-y-4 tl-transaction-dialog-content">
@@ -609,7 +616,7 @@ const AuctionComponent = ({
       </div>
       <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-96 max-w-full bg-background tl-auction-countdown-root">
         {countdownTimestamp && (
-          <div>
+          <div className="w-full flex justify-between items-center tl-auction-countdown-container">
             <Caption className="tl-auction-countdown-label">
               Auction {saleState === "UPCOMING" ? "opens" : "ends"}
             </Caption>
