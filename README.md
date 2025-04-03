@@ -126,6 +126,7 @@ CSS Variables:
 ```
 Custom Class Overrides:
 ```css
+.tl-address-display
 .tl-dialog-overlay
 .tl-dialog-content
 .tl-dialog-header
@@ -169,8 +170,12 @@ Custom Class Overrides:
 .tl-auction-history-title
 .tl-auction-history-group
 .tl-auction-history-bid
-.tl-auction-history-bid-address
-.tl-auction-history-bid-value
+.tl-auction-history-list-entry
+.tl-auction-history-cancel-entry
+.tl-auction-history-bid-entry
+.tl-auction-history-settle-entry
+.tl-auction-history-buy-now-entry
+.tl-auction-empty-state-container
 .tl-auction-bid-title
 .tl-auction-bid-root
 .tl-auction-bid-input-group

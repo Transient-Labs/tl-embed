@@ -1,7 +1,7 @@
 import { web3Config } from "@/components/Web3Provider";
-import { Address, ListingType } from "@/lib/types";
+import { Address, ListingType, RpcUrls } from "@/lib/types";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   formatEther,
   parseAbi,
@@ -36,7 +36,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { knownPhrases } from "@/lib/constants";
+import { config, knownPhrases } from "@/lib/constants";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -83,7 +83,7 @@ const AuctionComponent = ({
     return `${hours} hour`;
   };
 
-  const { data: listing } = useQuery({
+  const { data: listing, refetch: refetchListing } = useQuery({
     queryKey: [
       chainId,
       contractAddress,
@@ -160,7 +160,7 @@ const AuctionComponent = ({
     refetchInterval: 10_000,
   });
 
-  const { data: bids } = useQuery({
+  const { data: logs, refetch: refetchLogs } = useQuery({
     queryKey: [
       chainId,
       contractAddress,
@@ -177,7 +177,41 @@ const AuctionComponent = ({
         chainId,
       });
 
-      const allLogs = await client.getLogs({
+      const fromBlock =
+        config?.rpcUrls &&
+        config?.rpcUrls[chainIdToName(chainId) as keyof RpcUrls]
+          ? "earliest"
+          : latestBlock.number - BigInt(49000);
+
+      const listLogs = await client.getLogs({
+        address: auctionHouseAddress as Address,
+        event: parseAbiItem([
+          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
+          "event ListingConfigured(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
+        ]),
+        args: {
+          nftAddress: contractAddress as Address,
+          tokenId: BigInt(tokenId),
+        },
+        fromBlock,
+        toBlock: "latest",
+      });
+
+      const listCanceledLogs = await client.getLogs({
+        address: auctionHouseAddress as Address,
+        event: parseAbiItem([
+          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
+          "event ListingCanceled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
+        ]),
+        args: {
+          nftAddress: contractAddress as Address,
+          tokenId: BigInt(tokenId),
+        },
+        fromBlock,
+        toBlock: "latest",
+      });
+
+      const bidLogs = await client.getLogs({
         address: auctionHouseAddress as Address,
         event: parseAbiItem([
           "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
@@ -187,19 +221,106 @@ const AuctionComponent = ({
           nftAddress: contractAddress as Address,
           tokenId: BigInt(tokenId),
         },
-        fromBlock: latestBlock.number - BigInt(50000),
+        fromBlock,
         toBlock: "latest",
       });
 
-      const logs = allLogs.filter(
-        (log) => log.args.listing?.id === listing?.id
+      const auctionSettleLogs = await client.getLogs({
+        address: auctionHouseAddress as Address,
+        event: parseAbiItem([
+          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
+          "event AuctionSettled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
+        ]),
+        args: {
+          nftAddress: contractAddress as Address,
+          tokenId: BigInt(tokenId),
+        },
+        fromBlock,
+        toBlock: "latest",
+      });
+
+      const buyNowLogs = await client.getLogs({
+        address: auctionHouseAddress as Address,
+        event: parseAbiItem([
+          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
+          "event BuyNowFulfilled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, address recipient, Listing listing)",
+        ]),
+        args: {
+          nftAddress: contractAddress as Address,
+          tokenId: BigInt(tokenId),
+        },
+        fromBlock,
+        toBlock: "latest",
+      });
+
+      const logs: {
+        type: string;
+        data: any;
+      }[] = [];
+
+      logs.push(...listLogs.map((log) => ({ type: "list", data: log })));
+      logs.push(
+        ...listCanceledLogs.map((log) => ({
+          type: "cancel",
+          data: log,
+        }))
       );
+      logs.push(...bidLogs.map((log) => ({ type: "bid", data: log })));
+      logs.push(
+        ...auctionSettleLogs.map((log) => ({
+          type: "settle",
+          data: log,
+        }))
+      );
+      logs.push(...buyNowLogs.map((log) => ({ type: "buyNow", data: log })));
+
+      logs.sort((a, b) => Number(b.data.blockNumber - a.data.blockNumber));
 
       return logs;
     },
     enabled: !!listing,
+    refetchInterval: 60_000,
+  });
+
+  const { data: tokenOwner } = useQuery({
+    queryKey: [
+      chainId,
+      contractAddress,
+      tokenId,
+      auctionHouseAddress,
+      "token-owner",
+    ],
+    queryFn: async () => {
+      return readContract(web3Config, {
+        address: contractAddress as Address,
+        abi: parseAbi([
+          "function ownerOf(uint256 tokenId) view returns (address)",
+        ]),
+        functionName: "ownerOf",
+        args: [BigInt(tokenId)],
+        chainId,
+      });
+    },
     refetchInterval: 10_000,
   });
+
+  const refetchAll = () => {
+    refetchLogs();
+    refetchListing();
+  };
+
+  const latestSalePrice: bigint | undefined = useMemo(() => {
+    if (!logs) return undefined;
+    for (let i = 0; i < logs.length; i++) {
+      const log = logs[i];
+      if (["settle", "buyNow"].includes(log.type)) {
+        return log.type === "settle"
+          ? log.data.args.listing.highestBid
+          : log.data.args.listing.buyNowPrice;
+      }
+    }
+    return undefined;
+  }, [logs]);
 
   useEffect(() => {
     if (listing) {
@@ -266,6 +387,7 @@ const AuctionComponent = ({
           tokenId,
           listing,
         });
+        refetchAll();
       }
     } catch (e) {
       setTransacting(false);
@@ -328,6 +450,7 @@ const AuctionComponent = ({
           tokenId,
           listing,
         });
+        refetchAll();
       }
     } catch (e) {
       setTransacting(false);
@@ -388,6 +511,7 @@ const AuctionComponent = ({
           tokenId,
           listing,
         });
+        refetchAll();
       }
     } catch (e) {
       setTransacting(false);
@@ -406,41 +530,58 @@ const AuctionComponent = ({
     }
   }
 
-  return saleState === "NA" || !listing ? null : (
+  return listing ? (
     <>
       <div className="p-4 border-(length:--border-width) border-border rounded-lg w-full sm:w-96 max-w-full bg-background flex flex-col gap-y-4 tl-auction-root">
-        <div className="tl-auction-top-section">
-          <div>
-            <Caption className="tl-auction-price-label">{priceLabel}</Caption>
-            <Title3 className="tl-auction-price-display">
-              {priceToShow} ETH
-            </Title3>
-          </div>
-          {listing.highestBidder !== zeroAddress && (
-            <div className="mt-1 tl-auction-highest-bidder-section">
-              {saleState === "LIVE" && (
-                <>
-                  {/* <Caption className="tl-auction-highest-bidder-label">
+        {["UPCOMING", "LIVE", "ENDED"].includes(saleState) ? (
+          <div className="tl-auction-top-section">
+            <div>
+              <Caption className="tl-auction-price-label">{priceLabel}</Caption>
+              <Title3 className="tl-auction-price-display">
+                {priceToShow} ETH
+              </Title3>
+            </div>
+            {listing.highestBidder !== zeroAddress && (
+              <div className="mt-1 tl-auction-highest-bidder-section">
+                {saleState === "LIVE" && (
+                  <>
+                    {/* <Caption className="tl-auction-highest-bidder-label">
                     Highest Bidder
                   </Caption> */}
-                  <Caption className="tl-auction-highest-bidder-display">
-                    by <AddressDisplay address={listing.highestBidder} />
-                  </Caption>
-                </>
-              )}
-              {saleState === "ENDED" && (
-                <>
-                  {/* <Caption className="tl-auction-highest-bidder-label">
+                    <Caption className="tl-auction-highest-bidder-display">
+                      by <AddressDisplay address={listing.highestBidder} />
+                    </Caption>
+                  </>
+                )}
+                {saleState === "ENDED" && (
+                  <>
+                    {/* <Caption className="tl-auction-highest-bidder-label">
                     Winning Bidder
                   </Caption> */}
-                  <Paragraph className="tl-auction-highest-bidder-display">
-                    by <AddressDisplay address={listing.highestBidder} />
-                  </Paragraph>
-                </>
-              )}
+                    <Paragraph className="tl-auction-highest-bidder-display">
+                      by <AddressDisplay address={listing.highestBidder} />
+                    </Paragraph>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex justify-between tl-auction-empty-state-container">
+            {latestSalePrice && (
+              <div>
+                <Caption>Last sold</Caption>
+                <Title3>{formatEther(latestSalePrice)} ETH</Title3>
+              </div>
+            )}
+            <div>
+              <Caption>Owned by</Caption>
+              <Title3>
+                <AddressDisplay address={tokenOwner || ""} />
+              </Title3>
             </div>
-          )}
-        </div>
+          </div>
+        )}
         {address ? (
           <>
             {saleState === "LIVE" && (
@@ -477,17 +618,19 @@ const AuctionComponent = ({
                 )}
               </div>
             )}
-            {saleState === "ENDED" && (
-              <Button
-                className="tl-auction-settle-button"
-                disabled={transacting}
-                onClick={sendSettleAuction}
-              >
-                Settle Auction
-              </Button>
-            )}
+            {saleState === "ENDED" &&
+              (address === listing.highestBidder ||
+                address === listing.seller) && (
+                <Button
+                  className="tl-auction-settle-button"
+                  disabled={transacting}
+                  onClick={sendSettleAuction}
+                >
+                  Settle Auction
+                </Button>
+              )}
           </>
-        ) : (
+        ) : ["LIVE", "ENDED"].includes(saleState) ? (
           <Button
             onClick={() => {
               openCkModal(true);
@@ -496,12 +639,13 @@ const AuctionComponent = ({
           >
             Connect Wallet
           </Button>
-        )}
+        ) : null}
         {[
           ListingType.RESERVE_AUCTION,
           ListingType.RESERVE_AUCTION_PLUS_BUY_NOW,
         ].includes(listing.type_) &&
-          saleState === "LIVE" && (
+          saleState === "LIVE" &&
+          !listing.startTime && (
             <Caption className="tl-auction-duration-caption">
               Submitting a bid will start a{" "}
               {resolveDurationString(listing.duration)} auction
@@ -520,45 +664,61 @@ const AuctionComponent = ({
               <SquareArrowOutUpRightIcon className="size-3" />
             </Caption>
           </a>
-          {bids && bids.length > 0 && (
+          {logs && logs.length > 0 && (
             <Dialog>
               <DialogTrigger>
                 <Caption className="cursor-pointer hover:underline underline-offset-2 tl-auction-bids-caption">
-                  View Bids
+                  View Auction History
                 </Caption>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle className="tl-auction-history-title">
-                    Bidding History
+                    Auction History
                   </DialogTitle>
                 </DialogHeader>
                 <div className="w-full flex flex-col gap-y-2 mt-4 max-h-[60vh] overflow-y-auto tl-auction-history-group">
-                  {bids
-                    .sort((a, b) =>
-                      b.args.listing?.highestBid! > a.args.listing?.highestBid!
-                        ? 1
-                        : -1
-                    )
-                    .map((bid) => (
-                      <div
-                        className="w-full flex justify-between pb-1 border-b border-border/20 tl-auction-bid"
-                        key={`${bid.transactionHash}-${bid.transactionIndex}`}
-                      >
-                        <a
-                          href={`https://etherscan.io/address/${bid.args.sender}`}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                        >
-                          <Paragraph className="tl-auction-history-bid-address">
-                            <AddressDisplay address={bid.args.sender!} />
-                          </Paragraph>
-                        </a>
-                        <Paragraph className="tl-auction-history-bid-value">
-                          {formatEther(bid.args.listing?.highestBid!)} ETH
+                  {logs.map((log) => (
+                    <div
+                      className="w-full flex justify-between pb-1 border-b border-border/20 tl-auction-bid"
+                      key={`${log.data.transactionHash}-${log.data.transactionIndex}`}
+                    >
+                      {log.type === "list" && (
+                        <Paragraph className="tl-auction-history-list-entry">
+                          <AddressDisplay address={log.data.args.sender!} />{" "}
+                          listed the token
                         </Paragraph>
-                      </div>
-                    ))}
+                      )}
+                      {log.type === "cancel" && (
+                        <Paragraph className="tl-auction-history-cancel-entry">
+                          <AddressDisplay address={log.data.args.sender!} />{" "}
+                          delisted the token
+                        </Paragraph>
+                      )}
+                      {log.type === "bid" && (
+                        <Paragraph className="tl-auction-history-bid-entry">
+                          <AddressDisplay address={log.data.args.sender!} /> bid{" "}
+                          {formatEther(log.data.args.listing?.highestBid!)} ETH
+                        </Paragraph>
+                      )}
+                      {log.type === "settle" && (
+                        <Paragraph className="tl-auction-history-settle-entry">
+                          <AddressDisplay
+                            address={log.data.args.listing?.highestBidder!}
+                          />{" "}
+                          won the auction for{" "}
+                          {formatEther(log.data.args.listing?.highestBid!)} ETH
+                        </Paragraph>
+                      )}
+                      {log.type === "buyNow" && (
+                        <Paragraph className="tl-auction-history-buy-now-entry">
+                          <AddressDisplay address={log.data.args.sender!} />{" "}
+                          bought for{" "}
+                          {formatEther(log.data.args.listing?.buyNowPrice!)} ETH
+                        </Paragraph>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </DialogContent>
             </Dialog>
@@ -616,8 +776,8 @@ const AuctionComponent = ({
           </AlertDialogContent>
         </AlertDialog>
       </div>
-      <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-96 max-w-full bg-background tl-auction-countdown-root">
-        {countdownTimestamp && (
+      {["UPCOMING", "LIVE"].includes(saleState) && countdownTimestamp && (
+        <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-96 max-w-full bg-background tl-auction-countdown-root">
           <div className="w-full flex justify-between items-center tl-auction-countdown-text-group">
             <Caption className="tl-auction-countdown-label">
               Auction {saleState === "UPCOMING" ? "opens" : "ends"}
@@ -626,10 +786,10 @@ const AuctionComponent = ({
               <Countdown endTime={countdownTimestamp} />
             </Title4>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </>
-  );
+  ) : null;
 };
 
 export const Auction = ({

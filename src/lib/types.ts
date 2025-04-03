@@ -1,4 +1,4 @@
-interface RpcUrls {
+export interface RpcUrls {
   ethereum?: string;
   shape?: string;
   base?: string;
