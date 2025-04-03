@@ -46,7 +46,7 @@ jobs:
       - name: Upload dist folder to BunnyCDN
         if: steps.version_check.outputs.continue == 'true'
         run: 
-          node script/upload.js
+          node script/uploadBundle.js
         env:
           BUNNY_ACCESS_KEY: ${{ secrets.BUNNY_ACCESS_KEY }}
           BUNNY_STORAGE_ZONE: transientlabs
