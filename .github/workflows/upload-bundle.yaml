@@ -1,0 +1,69 @@
+name: Build and Upload Bundle to BunnyCDN
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0  # Required to diff against previous commits
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Check if version changed
+        id: version_check
+        run: |
+          CURRENT_VERSION=$(jq -r .version package.json)
+          echo "Current version: $CURRENT_VERSION"
+
+          git fetch origin main
+          git show origin/main:package.json > old-package.json
+          PREV_VERSION=$(jq -r .version old-package.json)
+          echo "Previous version: $PREV_VERSION"
+
+          if [ "$CURRENT_VERSION" != "$PREV_VERSION" ]; then
+            echo "Version has changed."
+            echo "continue=true" >> $GITHUB_OUTPUT
+          else
+            echo "Version unchanged."
+            echo "continue=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Build project
+        if: steps.version_check.outputs.continue == 'true'
+        run: yarn build
+
+      - name: Upload dist folder to BunnyCDN
+        if: steps.version_check.outputs.continue == 'true'
+        run: 
+          node script/upload.js
+        env:
+          BUNNY_ACCESS_KEY: ${{ secrets.BUNNY_ACCESS_KEY }}
+          BUNNY_STORAGE_ZONE: transientlabs
+
+      - name: Tag this version
+        if: steps.version_check.outputs.continue == 'true'
+        run: |
+          VERSION=$(jq -r .version package.json)
+          TAG="v$VERSION"
+          echo "Tagging commit with $TAG"
+
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+
+          git tag $TAG
+          git push origin $TAG
+
