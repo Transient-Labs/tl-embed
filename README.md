@@ -3,7 +3,7 @@ React -> web components that can be used in any framework out there.
 
 ## Usage
 
-Use in any webpage.
+Use in any webpage!
 
 In the head:
 ```html
