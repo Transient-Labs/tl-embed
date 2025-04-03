@@ -4,7 +4,6 @@ import { mainnet } from "wagmi/chains";
 import { useEnsName } from "wagmi";
 
 export const AddressDisplay = ({ address }: { address: string }) => {
-  console.log(address);
   const { data: ensName } = useEnsName({
     address: isAddress(address.toLowerCase())
       ? (address as `0x${string}`)
