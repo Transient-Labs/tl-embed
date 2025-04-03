@@ -65,3 +65,14 @@ jobs:
           git tag $TAG
           git push origin $TAG
 
+      - name: Create Release
+        if: steps.version_check.outputs.continue == 'true'
+        run: |
+          VERSION=${{ steps.version_check.outputs.version }}
+          TAG="v$VERSION"
+
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --notes "Automated release for version $VERSION"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
