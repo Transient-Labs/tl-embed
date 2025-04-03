@@ -23,23 +23,20 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
-      - name: Check if version changed
+      - name: Check if version is already tagged
         id: version_check
         run: |
-          CURRENT_VERSION=$(jq -r .version package.json)
-          echo "Current version: $CURRENT_VERSION"
+          VERSION=$(jq -r .version package.json)
+          TAG="v$VERSION"
 
-          git fetch origin main
-          git show origin/main:package.json > old-package.json
-          PREV_VERSION=$(jq -r .version old-package.json)
-          echo "Previous version: $PREV_VERSION"
-
-          if [ "$CURRENT_VERSION" != "$PREV_VERSION" ]; then
-            echo "Version has changed."
-            echo "continue=true" >> $GITHUB_OUTPUT
-          else
-            echo "Version unchanged."
+          echo "Checking if tag $TAG exists..."
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists. Skipping."
             echo "continue=false" >> $GITHUB_OUTPUT
+          else
+            echo "Tag $TAG does not exist. Proceeding."
+            echo "continue=true" >> $GITHUB_OUTPUT
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
           fi
 
       - name: Build project
