@@ -20,10 +20,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
-
-      - name: Check if version is already tagged
+      - name: Check if version already exists
         id: version_check
         run: |
           VERSION=$(jq -r .version package.json)
@@ -38,6 +35,10 @@ jobs:
             echo "continue=true" >> $GITHUB_OUTPUT
             echo "version=$VERSION" >> $GITHUB_OUTPUT
           fi
+
+      - name: Install dependencies
+        if: steps.version_check.outputs.continue == 'true'
+        run: yarn install --frozen-lockfile
 
       - name: Build project
         if: steps.version_check.outputs.continue == 'true'
