@@ -49,8 +49,11 @@ const connectKitProps = {
     "--ck-border-radius": "var(--radius)",
     "--ck-qr-border-radius": "var(--radius)",
     "--ck-primary-button-border-radius": "var(--radius)",
+    "--ck-primary-button-hover-border-radius": "var(--radius)",
     "--ck-secondary-button-border-radius": "var(--radius)",
+    "--ck-secondary-button-hover-border-radius": "var(--radius)",
     "--ck-tertiary-button-border-radius": "var(--radius)",
+    "--ck-tertiary-button-hover-border-radius": "var(--radius)",
   },
   options: {
     enforceSupportedChains: true,
