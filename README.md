@@ -10,7 +10,7 @@ In the head:
 <head>
   <script>
     window.tlConfig = {
-      mode: "light" // or "dark"
+      mode: "light", // or "dark"
       appName: "My Cool App",
       appDescription: "My cool app's description",
       walletConnectProjectId: "wallet-connect-id",
@@ -22,8 +22,8 @@ In the head:
       }
     }
   </script>
-  <script type="module" crossorigin src="https://cdn.transientlabs.xyz/embed/[version]/index.js"></script>
-  <link rel="stylesheet" crossorigin href="https://cdn.transientlabs.xyz/embed/[version]/index.css">
+  <script type="module" crossorigin src="https://cdn.transientlabs.xyz/embeds/[version]/index.js"></script>
+  <link rel="stylesheet" crossorigin href="https://cdn.transientlabs.xyz/embeds/[version]/index.css">
 </head>
 ```
 
