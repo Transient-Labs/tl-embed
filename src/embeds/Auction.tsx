@@ -748,7 +748,12 @@ const AuctionComponent = ({
                 </div>
                 <Button
                   className="tl-auction-bid-button"
-                  disabled={!bid || !minBid || bid < minBid || transacting}
+                  disabled={
+                    bid === null ||
+                    minBid === null ||
+                    bid < minBid ||
+                    transacting
+                  }
                   onClick={sendBid}
                 >
                   Bid
