@@ -12,8 +12,8 @@ export const Title3 = ({
     <h3
       className={cn(
         "scroll-m-20 text-2xl font-semibold tracking-tight text-foreground",
-        className,
-        "tl-title-3"
+        "tl-title-3",
+        className
       )}
     >
       {children}
@@ -32,8 +32,8 @@ export const Title4 = ({
     <h4
       className={cn(
         "scroll-m-20 text-xl font-semibold tracking-tight text-foreground",
-        className,
-        "tl-title-4"
+        "tl-title-4",
+        className
       )}
     >
       {children}
@@ -49,7 +49,7 @@ export const Paragraph = ({
   className?: string;
 }) => {
   return (
-    <p className={cn("text-foreground", className, "tl-paragraph")}>
+    <p className={cn("text-foreground", "tl-paragraph", className)}>
       {children}
     </p>
   );
@@ -66,8 +66,8 @@ export const Caption = ({
     <p
       className={cn(
         "text-xs font-medium leading-none text-foreground",
-        className,
-        "tl-caption"
+        "tl-caption",
+        className
       )}
     >
       {children}
