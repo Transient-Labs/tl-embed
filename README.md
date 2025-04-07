@@ -191,3 +191,15 @@ Custom Class Overrides:
 .tl-auction-countdown-label
 .tl-auction-countdown-time
 ```
+
+## Custom Events
+
+You can listen to custom events that get fired by the apps in order to make custom logic. Each event has custom data passed in the `detail.data` field
+
+```css
+tl-wallet-connect
+tl-wallet-disconnect
+tl-auction-bid
+tl-buy-now
+tl-auction-settle
+```

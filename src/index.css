@@ -6,7 +6,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.5rem;
+  --radius: 0rem;
   --title-font: "Inter";
   --body-font: "Inter";
   --mono-font: "Roboto Mono";
