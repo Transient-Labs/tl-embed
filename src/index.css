@@ -6,11 +6,11 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0rem;
+  --radius: 0.25rem;
   --title-font: "Inter";
   --body-font: "Inter";
   --mono-font: "Roboto Mono";
-  --border-width: 2px;
+  --border-width: 1px;
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -19,12 +19,12 @@
   --popover-foreground: oklch(0.141 0.005 285.823);
   --primary: oklch(0.21 0.006 285.885);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.967 0.001 286.375);
+  --secondary: oklch(0.92 0.00 286);
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.967 0.001 286.375);
   --muted-foreground: oklch(0.552 0.016 285.938);
   --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
+  --accent-foreground: oklch(0.44 0.01 286);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.21 0.006 285.885);
   --input: oklch(0.92 0.004 286.32);

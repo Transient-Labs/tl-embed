@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import duration from "dayjs/plugin/duration";
 import { useEffect, useState } from "react";
+import { Caption, Title4 } from "./ui/typography";
 
 dayjs.extend(duration);
 
@@ -42,3 +43,20 @@ export const Countdown = ({ endTime }: { endTime: number | null }) => {
 
   return time || "00d 00h 00m 00s";
 };
+
+export const CountdownTimer = ({
+  label,
+  endTime,
+}: {
+  label: string;
+  endTime: number | null;
+}) => (
+  <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-96 max-w-full bg-background tl-countdown-root">
+    <div className="w-full flex justify-between items-center tl-countdown-text-group">
+      <Caption className="tl-countdown-label">{label}</Caption>
+      <Title4 className="font-mono tl-countdown-time">
+        <Countdown endTime={endTime} />
+      </Title4>
+    </div>
+  </div>
+);

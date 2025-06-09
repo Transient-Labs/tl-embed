@@ -1,6 +1,26 @@
 import { cn } from "@/lib/utils";
 import { ReactNode } from "react";
 
+export const Title2 = ({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) => {
+  return (
+    <h2
+      className={cn(
+        "scroll-m-20 text-3xl font-semibold tracking-tight text-foreground",
+        "tl-title-2",
+        className
+      )}
+    >
+      {children}
+    </h2>
+  );
+};
+
 export const Title3 = ({
   children,
   className,

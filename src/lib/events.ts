@@ -1,3 +1,4 @@
+import { Log } from "viem";
 import { Address, Listing } from "./types";
 
 export function triggerAuctionBidEvent(data: { sender: Address, chainId: number, contractAddress: Address, tokenId: number, listing?: Listing }) {
@@ -30,5 +31,20 @@ export function triggerWalletConnectEvent(data: { address: Address }) {
 
 export function triggerWalletDisconnectEvent() {
   const event = new CustomEvent('tl-wallet-disconnect');
+  document.dispatchEvent(event);
+}
+
+export function triggerMint721Event(data: { sender: Address, chainId: number, contractAddress: Address, logs: Log[] }) {
+  const event = new CustomEvent('tl-mint-721', { detail: data });
+  document.dispatchEvent(event);
+}
+
+export function triggerMint1155Event(data: { sender: Address, chainId: number, contractAddress: Address, tokenId: number }) {
+  const event = new CustomEvent('tl-mint-1155', { detail: data });
+  document.dispatchEvent(event);
+}
+
+export function triggerSiweEvent(data: { message: string, signature: string }) {
+  const event = new CustomEvent('tl-siwe', { detail: data });
   document.dispatchEvent(event);
 }

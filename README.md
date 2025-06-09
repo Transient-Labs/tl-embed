@@ -33,9 +33,18 @@ In the body...
   <style>
     /* add any style overrides here*/
   </style>
+  <!-- Omit any of the components you don't need below -->
   <tl-connect-button variant="outline"></tl-connect-button>
+
+  <tl-siwe-button site-name="My Site name" terms-url="https://my-site.com/terms"></tl-siwe-button>
+
   <tl-auction chain-id="8453" contract-address="0x2b4b2d47c8db371b006e3df14245c12193a185dc" token-id="1"
-    auction-house-address="0x6f66b95a0c512f3497fb46660e0bc3b94b989f8d"></tl-auction>
+    auction-house-address="0x6f66b95a0c512f3497fb46660e0bc3b94b989f8d" refresh-interval="10000"></tl-auction>
+
+  <tl-mint-page-721 chain-id="8453" contract-address="0xb38bd444399cd76c3f91aa2455052834e3451911"
+    mint-contract-address="0x384092784cfaa91efaa77870c04d958e20840242"
+    allowlist-url="https://dv0xp0uwyoh8r.cloudfront.net/stacks/c8aeee8f-7d14-4403-a8b2-fe06f97a79cc/allowlist"
+    slug="shape-study" refresh-interval="10000"></tl-mint-page-721>
 </body>
 ```
 
@@ -151,7 +160,19 @@ Custom Class Overrides:
 .tl-button-size-sm
 .tl-button-size-lg
 .tl-button-size-icon
+.tl-toaster
+.tl-countdown-root
+.tl-countdown-text-group
+.tl-countdown-label
+.tl-countdown-time
+.tl-tx-dialog-title
+.tl-tx-dialog-root
+.tl-tx-dialog-spinner
+.tl-tx-dialog-text
+.tl-wrapper
 .tl-connect-button
+.tl-siwe-button
+.tl-siwe-connect-button
 .tl-auction-root
 .tl-auction-top-section
 .tl-auction-price-label
@@ -182,14 +203,36 @@ Custom Class Overrides:
 .tl-auction-bid-input
 .tl-auction-bid-button
 .tl-auction-min-bid
-.tl-auction-tx-title
-.tl-auction-tx-dialog-root
-.tl-auction-tx-spinner
-.tl-auction-tx-text
-.tl-auction-countdown-root
-.tl-auction-countdown-text-group
-.tl-auction-countdown-label
-.tl-auction-countdown-time
+.tl-mint-root
+.tl-mint-top-section
+.tl-mint-phase
+.tl-mint-supply
+.tl-mint-middle-section
+.tl-mint-middle-left-section
+.tl-mint-allowance-caption
+.tl-mint-price-caption
+.tl-mint-price
+.tl-mint-protocol-fee-caption
+.tl-mint-middle-right-section
+.tl-mint-bottom-section
+.tl-mint-button
+.tl-mint-connect-button
+.tl-mint-recipient-section
+.tl-mint-recipient-display
+.tl-mint-to-other-button
+.tl-mint-disabled-text
+.tl-mint-recipient-dialog
+.tl-mint-recipient-input
+.tl-mint-save-recipient
+.tl-mint-success-dialog-root
+.tl-mint-recipient-dialog
+.tl-mint-success-token-root
+.tl-mint-success-token-image
+.tl-mint-success-token-text
+.tl-mint-success-token-title
+.tl-mint-success-view-on-opensea-text
+.tl-mint-success-loading-text
+.tl-mint-view-on-transient-text
 ```
 
 ## Custom Events
@@ -202,4 +245,6 @@ tl-wallet-disconnect
 tl-auction-bid
 tl-buy-now
 tl-auction-settle
+tl-mint-721
+tl-siwe
 ```

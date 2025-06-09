@@ -19,14 +19,14 @@ import {
   writeContract,
 } from "wagmi/actions";
 import dayjs from "dayjs";
-import { Caption, Title3, Paragraph, Title4 } from "@/components/ui/typography";
+import { Caption, Title3, Paragraph } from "@/components/ui/typography";
 import { AddressDisplay } from "@/components/AddressDisplay";
-import { Countdown } from "@/components/Countdown";
+import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
 import { useModal } from "connectkit";
 import { Component } from "@/components/Component";
 import { chainIdToName } from "@/lib/utils";
-import { LoaderCircleIcon, SquareArrowOutUpRightIcon } from "lucide-react";
+import { SquareArrowOutUpRightIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -38,27 +38,25 @@ import {
 import { Input } from "@/components/ui/input";
 import { config, knownPhrases } from "@/lib/constants";
 import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   triggerAuctionBidEvent,
   triggerAuctionSettleEvent,
   triggerBuyNowEvent,
 } from "@/lib/events";
+import { Wrapper } from "@/components/Wrapper";
+import { TransactingDialog } from "@/components/TransactingDialog";
 
 const AuctionComponent = ({
   chainId,
   contractAddress,
   tokenId,
   auctionHouseAddress,
+  refreshInterval,
 }: {
   chainId: number;
   contractAddress: string;
   tokenId: number;
   auctionHouseAddress: string;
+  refreshInterval: number;
 }) => {
   const { address, chainId: currentChainId } = useAccount();
   const { setOpen: openCkModal } = useModal();
@@ -157,7 +155,8 @@ const AuctionComponent = ({
 
       return l;
     },
-    refetchInterval: 10_000,
+    refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
+    refetchOnWindowFocus: true,
   });
 
   const { data: logs, refetch: refetchLogs } = useQuery({
@@ -532,7 +531,7 @@ const AuctionComponent = ({
 
   return listing ? (
     <>
-      <div className="p-4 border-(length:--border-width) border-border rounded-lg w-full sm:w-96 max-w-full bg-background flex flex-col gap-y-4 tl-auction-root">
+      <Wrapper className="tl-auction-root">
         {["UPCOMING", "LIVE", "ENDED"].includes(saleState) ? (
           <div className="tl-auction-top-section">
             <div>
@@ -765,33 +764,13 @@ const AuctionComponent = ({
             </div>
           </DialogContent>
         </Dialog>
-        <AlertDialog open={transacting}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle className="hidden tl-auction-tx-title">
-                Please Wait
-              </AlertDialogTitle>
-            </AlertDialogHeader>
-            <div className="w-full flex flex-col justify-center items-center gap-y-4 tl-auction-tx-dialog-root">
-              <LoaderCircleIcon className="animate-spin size-20 tl-auction-tx-spinner" />
-              <Paragraph className="tl-auction-tx-text">
-                Transaction pending...
-              </Paragraph>
-            </div>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
+        <TransactingDialog transacting={transacting} />
+      </Wrapper>
       {["UPCOMING", "LIVE"].includes(saleState) && countdownTimestamp && (
-        <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-96 max-w-full bg-background tl-auction-countdown-root">
-          <div className="w-full flex justify-between items-center tl-auction-countdown-text-group">
-            <Caption className="tl-auction-countdown-label">
-              Auction {saleState === "UPCOMING" ? "opens" : "ends"}
-            </Caption>
-            <Title4 className="font-mono tl-auction-countdown-time">
-              <Countdown endTime={countdownTimestamp} />
-            </Title4>
-          </div>
-        </div>
+        <CountdownTimer
+          label={`Auction ${saleState === "UPCOMING" ? "opens" : "ends"}`}
+          endTime={countdownTimestamp}
+        />
       )}
     </>
   ) : null;
@@ -802,11 +781,13 @@ export const Auction = ({
   contractAddress,
   tokenId,
   auctionHouseAddress,
+  refreshInterval,
 }: {
   chainId: number;
   contractAddress: string;
   tokenId: number;
   auctionHouseAddress: string;
+  refreshInterval: number;
 }) => {
   return (
     <Component>
@@ -815,6 +796,7 @@ export const Auction = ({
         contractAddress={contractAddress}
         tokenId={tokenId}
         auctionHouseAddress={auctionHouseAddress}
+        refreshInterval={refreshInterval}
       />
     </Component>
   );

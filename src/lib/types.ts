@@ -39,3 +39,40 @@ export interface Listing {
   highestBid: bigint;
   id: bigint;
 }
+
+export enum StackType {
+  NOT_CONFIGURED = 0,
+  REGULAR = 1,
+  VELOCITY = 2
+}
+
+export enum StackPhase {
+  NOT_CONFIGURED = 0,
+  UPCOMING = 1,
+  PRESALE = 2,
+  PUBLIC_SALE = 3,
+  ENDED = 4,
+}
+
+export interface Stack {
+  dropType: StackType;
+  payoutReceiver: Address;
+  initialSupply: bigint;
+  supply: bigint;
+  allowance: bigint;
+  currencyAddress: Address;
+  startTime: number;
+  presaleDuration: number;
+  presaleCost: bigint;
+  presaleMerkleRoot: `0x${string}`;
+  publicDuration: number;
+  publicCost: bigint;
+  decayRate: bigint;
+  baseUri: string;
+}
+
+export interface AllowlistInfo {
+  onAllowlist: boolean;
+  proof: string[];
+  numCanMint: bigint;
+}

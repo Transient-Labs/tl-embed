@@ -22,7 +22,7 @@ export const ConnectButton = ({
             <Button
               onClick={show}
               variant={variant}
-              className="tl-connect-button"
+              className="rounded-lg tl-connect-button"
             >
               {isConnected ? ensName || abbreviateAddress(address) : "Connect"}
             </Button>
