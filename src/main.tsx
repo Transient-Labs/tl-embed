@@ -24,8 +24,10 @@ const WebAuction = r2wc(Auction, {
     tokenId: "number",
     auctionHouseAddress: "string",
     refreshInterval: "number",
+    viewOnTransient: "boolean",
   },
 });
+
 const WebMintPage721 = r2wc(MintPage721, {
   props: {
     chainId: "number",
@@ -34,6 +36,7 @@ const WebMintPage721 = r2wc(MintPage721, {
     allowlistUrl: "string",
     slug: "string",
     refreshInterval: "number",
+    viewOnTransient: "boolean",
   },
 });
 

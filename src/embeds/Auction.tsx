@@ -51,12 +51,14 @@ const AuctionComponent = ({
   tokenId,
   auctionHouseAddress,
   refreshInterval,
+  viewOnTransient,
 }: {
   chainId: number;
   contractAddress: string;
   tokenId: number;
   auctionHouseAddress: string;
   refreshInterval: number;
+  viewOnTransient: boolean;
 }) => {
   const { address, chainId: currentChainId } = useAccount();
   const { setOpen: openCkModal } = useModal();
@@ -652,14 +654,14 @@ const AuctionComponent = ({
           )}
         <div className="w-full flex justify-between tl-auction-bottom-text-section">
           <a
-            href={`https://transient.xyz/nfts/${chainIdToName(
-              chainId
-            )}/${contractAddress}/${tokenId}`}
+            href={`https://${
+              viewOnTransient ? "transient.xyz/nfts" : "opensea.io/assets"
+            }/${chainIdToName(chainId)}/${contractAddress}/${tokenId}`}
             target="_blank"
             rel="noreferrer noopener"
           >
             <Caption className="hover:underline underline-offset-2 flex gap-x-1 items-center tl-auction-view-on-transient-text">
-              View on Transient
+              View on {viewOnTransient ? "Transient" : "OpenSea"}
               <SquareArrowOutUpRightIcon className="size-3" />
             </Caption>
           </a>
@@ -782,12 +784,14 @@ export const Auction = ({
   tokenId,
   auctionHouseAddress,
   refreshInterval,
+  viewOnTransient = true,
 }: {
   chainId: number;
   contractAddress: string;
   tokenId: number;
   auctionHouseAddress: string;
   refreshInterval: number;
+  viewOnTransient?: boolean;
 }) => {
   return (
     <Component>
@@ -797,6 +801,7 @@ export const Auction = ({
         tokenId={tokenId}
         auctionHouseAddress={auctionHouseAddress}
         refreshInterval={refreshInterval}
+        viewOnTransient={viewOnTransient}
       />
     </Component>
   );

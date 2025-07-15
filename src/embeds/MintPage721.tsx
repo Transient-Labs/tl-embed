@@ -50,6 +50,7 @@ const MintPage721Component = ({
   allowlistUrl,
   slug,
   refreshInterval,
+  viewOnTransient,
 }: {
   chainId: number;
   contractAddress: string;
@@ -57,6 +58,7 @@ const MintPage721Component = ({
   allowlistUrl: string;
   slug: string;
   refreshInterval: number;
+  viewOnTransient: boolean;
 }) => {
   const { address, chainId: currentChainId } = useAccount();
   const { setOpen: openCkModal } = useModal();
@@ -485,17 +487,17 @@ const MintPage721Component = ({
               </Button>
             )}
             {recipient && (
-              <div className="flex justify-between items-center tl-mint-recipient-section">
+              <div className="flex justify-start gap-x-4 items-center tl-mint-recipient-section">
                 <Caption className="text-accent-foreground tl-mint-recipient-display">
                   Minting to {abbreviateAddress(recipient)}
                 </Caption>
                 <Button
                   variant="link"
                   size="sm"
-                  className="w-fit px-0 py-0 text-xs text-accent-foreground tl-mint-to-other-button"
+                  className="w-fit px-0 py-0 text-xs text-accent-foreground font-bold tl-mint-to-other-button"
                   onClick={() => setRecipientDialogOpen(true)}
                 >
-                  Mint to other?
+                  Change
                 </Button>
               </div>
             )}
@@ -617,20 +619,24 @@ const MintPage721Component = ({
           endTime={countdownTimestamp}
         />
       )}
-      {/* View on transient */}
+      {/* View on transient/opensea */}
       <Caption className="w-fit mt-2 hover:underline underline-offset-2 tl-mint-view-on-transient-text">
         <a
           href={
-            slug
-              ? `https://transient.xyz/mint/${slug}`
-              : `https://transient.xyz/nfts/${chainIdToName(
+            viewOnTransient
+              ? slug
+                ? `https://transient.xyz/mint/${slug}`
+                : `https://transient.xyz/nfts/${chainIdToName(
+                    chainId
+                  )}/${contractAddress}`
+              : `https://opensea.io/assets/${chainIdToName(
                   chainId
                 )}/${contractAddress}`
           }
           target="_blank"
           className="flex gap-x-1 items-center"
         >
-          View on Transient
+          View on {viewOnTransient ? "Transient" : "OpenSea"}
           <SquareArrowUpRightIcon className="size-3" />
         </a>
       </Caption>
@@ -645,6 +651,7 @@ export const MintPage721 = ({
   allowlistUrl,
   slug,
   refreshInterval,
+  viewOnTransient = true,
 }: {
   chainId: number;
   contractAddress: string;
@@ -652,6 +659,7 @@ export const MintPage721 = ({
   allowlistUrl: string;
   slug: string;
   refreshInterval: number;
+  viewOnTransient?: boolean;
 }) => {
   return (
     <Component>
@@ -662,6 +670,7 @@ export const MintPage721 = ({
         allowlistUrl={allowlistUrl}
         slug={slug}
         refreshInterval={refreshInterval}
+        viewOnTransient={viewOnTransient}
       />
     </Component>
   );
