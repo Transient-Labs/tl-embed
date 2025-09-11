@@ -29,7 +29,7 @@ export const Component = ({
   }, []);
 
   return (
-    <div className={`${config?.mode || "light"}`}>
+    <div className={`${config?.mode || "light"} w-full tl-root`}>
       <Web3Provider sendWalletEvents={sendWalletEvents}>
         {children}
       </Web3Provider>

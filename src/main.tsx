@@ -1,6 +1,6 @@
 import "./index.css";
-import { ConnectButton } from "./embeds/ConnectButton.tsx";
 import r2wc from "@r2wc/react-to-web-component";
+import { ConnectButton } from "./embeds/ConnectButton.tsx";
 import { Auction } from "./embeds/Auction.tsx";
 import { MintPage721 } from "./embeds/MintPage721.tsx";
 import { SignInWithEthereum } from "./embeds/SignInWithEthereum.tsx";
