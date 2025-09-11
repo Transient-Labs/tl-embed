@@ -4,6 +4,7 @@ import r2wc from "@r2wc/react-to-web-component";
 import { Auction } from "./embeds/Auction.tsx";
 import { MintPage721 } from "./embeds/MintPage721.tsx";
 import { SignInWithEthereum } from "./embeds/SignInWithEthereum.tsx";
+import { SendAndReceiveERC1155TLRaffle } from "./embeds/SendAndReceiveERC1155TLRaffle.tsx";
 
 const WebConnectButton = r2wc(ConnectButton, {
   props: {
@@ -40,7 +41,16 @@ const WebMintPage721 = r2wc(MintPage721, {
   },
 });
 
+const WebSnRERC1155TLRaffle = r2wc(SendAndReceiveERC1155TLRaffle, {
+  props: {
+    chainId: "number",
+    raffleContractAddress: "string",
+    refreshInterval: "number",
+  },
+});
+
 customElements.define("tl-connect-button", WebConnectButton);
 customElements.define("tl-siwe-button", WebSiweButton);
 customElements.define("tl-auction", WebAuction);
 customElements.define("tl-mint-page-721", WebMintPage721);
+customElements.define("tl-snr-erc1155tl-raffle", WebSnRERC1155TLRaffle);

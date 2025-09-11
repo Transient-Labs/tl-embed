@@ -45,6 +45,9 @@ In the body...
     mint-contract-address="0x384092784cfaa91efaa77870c04d958e20840242"
     allowlist-url="https://dv0xp0uwyoh8r.cloudfront.net/stacks/c8aeee8f-7d14-4403-a8b2-fe06f97a79cc/allowlist"
     slug="shape-study" refresh-interval="10000"></tl-mint-page-721>
+
+  <tl-snr-erc1155tl-raffle chain-id="8453" raffle-contract-address="0xE9D8123BF045158B2b7608Cc48A4562770246902"
+    refresh-interval="5000"></tl-snr-erc1155tl-raffle>
 </body>
 ```
 
@@ -233,6 +236,15 @@ Custom Class Overrides:
 .tl-mint-success-view-on-opensea-text
 .tl-mint-success-loading-text
 .tl-mint-view-on-transient-text
+.tl-snr-erc1555tl-raffle-root
+.tl-snr-erc1155tl-raffle-data
+.tl-snr-erc1155tl-raffle-data-container
+.tl-snr-erc1155tl-raffle-data-span
+.tl-snr-erc155tl-raffle-actions-container
+.tl-snr-erc1155tl-raffle-enter-button
+.tl-snr-erc1155tl-raffle-claim-button
+.tl-snr-erc1155tl-raffle-error-text
+.tl-snr-connect-button
 ```
 
 ## Custom Events

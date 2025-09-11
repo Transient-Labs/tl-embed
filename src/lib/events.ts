@@ -48,3 +48,22 @@ export function triggerSiweEvent(data: { message: string, signature: string }) {
   const event = new CustomEvent('tl-siwe', { detail: data });
   document.dispatchEvent(event);
 }
+
+export function triggerSNRERC1155TLRaffleEntry(data: {
+  sender: Address,
+  chainId: number,
+  raffleContractAddress: Address,
+}) {
+  const event = new CustomEvent('tl-snr-erc1155tl-raffle-entry', { detail: data });
+  document.dispatchEvent(event);
+}
+
+export function triggerSNRERC1155TLRaffleClaim(data: {
+  sender: Address,
+  chainId: number,
+  raffleContractAddress: Address,
+  isWinner: boolean
+}) {
+  const event = new CustomEvent('tl-snr-erc1155tl-raffle-claim', { detail: data });
+  document.dispatchEvent(event);
+}
