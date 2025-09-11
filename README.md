@@ -138,6 +138,7 @@ CSS Variables:
 ```
 Custom Class Overrides:
 ```css
+.tl-root
 .tl-address-display
 .tl-dialog-overlay
 .tl-dialog-content
