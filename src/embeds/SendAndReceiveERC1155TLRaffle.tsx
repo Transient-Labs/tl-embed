@@ -327,7 +327,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
   return raffleState !== "NA" && raffleData ? (
     <>
       <Wrapper className="tl-snr-erc1555tl-raffle-root">
-        <div className="flex justify-between tl-snr-erc1155tl-raffle-data">
+        <div className="flex justify-between gap-x-4 tl-snr-erc1155tl-raffle-data">
           <div className="flex flex-col gap-y-4 tl-snr-erc1155tl-raffle-data-container">
             <Caption>
               Stage:{" "}
