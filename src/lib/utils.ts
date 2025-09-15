@@ -28,6 +28,21 @@ export function chainIdToName(chainId: number): string {
   }
 }
 
+export function chainIdToBlockExplorer(chainId: number): string {
+  switch (chainId) {
+    case 1:
+      return "https://etherscan.io";
+    case 360:
+      return "https://shapescan.xyz";
+    case 8453:
+      return "https://basescan.org";
+    case 42161:
+      return "https://arbiscan.io";
+    default:
+      return "";
+  }
+}
+
 export function mintPhaseToText(phase: StackPhase): string {
   switch (phase) {
     case StackPhase.NOT_CONFIGURED:

@@ -67,3 +67,13 @@ export function triggerSNRERC1155TLRaffleClaim(data: {
   const event = new CustomEvent('tl-snr-erc1155tl-raffle-claim', { detail: data });
   document.dispatchEvent(event);
 }
+
+export function triggerSNRCurrencyRedemption(data: {
+  sender: Address,
+  chainId: number,
+  contractAddress: Address,
+  numRedemptions: number
+}) {
+  const event = new CustomEvent('tl-snr-currency-redemption', { detail: data });
+  document.dispatchEvent(event);
+}

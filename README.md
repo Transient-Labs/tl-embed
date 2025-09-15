@@ -237,15 +237,17 @@ Custom Class Overrides:
 .tl-mint-success-view-on-opensea-text
 .tl-mint-success-loading-text
 .tl-mint-view-on-transient-text
-.tl-snr-erc1555tl-raffle-root
-.tl-snr-erc1155tl-raffle-data
-.tl-snr-erc1155tl-raffle-data-container
-.tl-snr-erc1155tl-raffle-data-span
-.tl-snr-erc155tl-raffle-actions-container
-.tl-snr-erc1155tl-raffle-enter-button
-.tl-snr-erc1155tl-raffle-claim-button
-.tl-snr-erc1155tl-raffle-error-text
+.tl-snr-root
+.tl-snr-redemption-data-container
+.tl-snr-user-data-container
 .tl-snr-connect-button
+.tl-snr-section-title
+.tl-snr-data-span
+.tl-snr-link
+.tl-snr-counter-container
+.tl-snr-actions-container
+.tl-snr-redemption-disabled-text
+.tl-snr-action-button
 ```
 
 ## Custom Events

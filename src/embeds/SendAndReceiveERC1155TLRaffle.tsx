@@ -12,7 +12,7 @@ import {
   writeContract,
 } from "wagmi/actions";
 import dayjs from "dayjs";
-import { Caption } from "@/components/ui/typography";
+import { Caption, Paragraph } from "@/components/ui/typography";
 import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
 import { useModal } from "connectkit";
@@ -326,118 +326,155 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
 
   return raffleState !== "NA" && raffleData ? (
     <>
-      <Wrapper className="tl-snr-erc1555tl-raffle-root">
-        <div className="flex justify-between gap-x-4 tl-snr-erc1155tl-raffle-data">
-          <div className="flex flex-col gap-y-4 tl-snr-erc1155tl-raffle-data-container">
-            <Caption>
-              Stage:{" "}
-              <span className="font-bold tl-snr-erc1155tl-raffle-data-span">
-                {raffleState}
-              </span>
-            </Caption>
-            <Caption>
-              Number of Entries:{" "}
-              <span className="font-bold tl-snr-erc1155tl-raffle-data-span">
-                {raffleData.raffle.numEntries}
-              </span>
-            </Caption>
-          </div>
-          <div className="flex flex-col gap-y-4 tl-snr-erc1155tl-raffle-data-container">
-            <Caption>
-              Your Status:{" "}
-              <span className="font-bold tl-snr-erc1155tl-raffle-data-span">
-                {raffleState === "REVEALED"
-                  ? userEntry?.entered && userEntry?.isWinner
-                    ? "WINNER"
-                    : "NON WINNER"
-                  : userEntry?.entered
-                  ? "ENTERED"
-                  : "NOT ENTERED"}
-              </span>
-            </Caption>
-            <Caption>
-              Number of Winners:{" "}
-              <span className="font-bold tl-snr-erc1155tl-raffle-data-span">
-                {raffleData.raffle.numWinners}
-              </span>
-            </Caption>
-          </div>
+      <Wrapper className="tl-snr-root">
+        <div className="flex flex-col gap-y-4 tl-snr-redemption-data-container">
+          <Paragraph className="font-bold tl-snr-section-title">
+            Raffle Info
+          </Paragraph>
+          <Caption>
+            Stage:{" "}
+            <span className="font-bold tl-snr-data-span">{raffleState}</span>
+          </Caption>
+          <Caption>
+            Number of Winners:{" "}
+            <span className="font-bold tl-snr-data-span">
+              {raffleData.raffle.numWinners}
+            </span>
+          </Caption>
+          <Caption>
+            Number of Entries:{" "}
+            <span className="font-bold tl-snr-data-span">
+              {raffleData.raffle.numEntries}
+            </span>
+          </Caption>
+          <Caption>
+            Token sent to winners:{" "}
+            <a
+              href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
+                raffleData.raffle.outputContractAddress
+              }/${raffleData.raffle.outputTokenId}`}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="font-bold underline underline-offset-2 tl-snr-link"
+            >
+              View
+            </a>
+          </Caption>
+          <Caption>
+            {raffleData.raffle.inputTokenAmount.toString()}{" "}
+            <a
+              href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
+                raffleData.raffle.inputContractAddress
+              }/${raffleData.raffle.inputTokenId}`}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="underline underline-offset-2 tl-snr-link"
+            >
+              token
+            </a>{" "}
+            required for entry
+          </Caption>
         </div>
         {address ? (
-          <div className="flex flex-col gap-y-3 text-center mt-4 tl-snr-erc155tl-raffle-actions-container">
-            {["NOT OPEN", "ENTRY PERIOD"].includes(raffleState) && (
-              <Button
-                onClick={enter}
-                disabled={raffleEntryDisabled}
-                className="tl-snr-erc1155tl-raffle-enter-button"
-              >
-                Enter Raffle
-              </Button>
-            )}
-            {["WAITING ON REVEAL", "REVEALED", "CANCELED"].includes(
-              raffleState
-            ) && (
-              <Button
-                onClick={claim}
-                disabled={raffleClaimDisabled}
-                className="tl-snr-erc1155tl-raffle-claim-button"
-              >
-                Claim Result
-              </Button>
-            )}
-            {raffleState === "NOT OPEN" && (
-              <Caption className="text-destructive tl-snr-erc1155tl-raffle-error-text">
-                Raffle entry not open
+          <>
+            <div className="flex flex-col gap-y-4 mt-2 tl-snr-user-data-container">
+              <Paragraph className="font-bold tl-snr-section-title">
+                Your Information
+              </Paragraph>
+              <Caption>
+                Tokens Owned:{" "}
+                <span className="font-bold tl-snr-data-span">
+                  {inputTokenBalance ? Number(inputTokenBalance) : 0}
+                </span>
               </Caption>
-            )}
-            {raffleState === "WAITING ON REVEAL" && (
-              <Caption className="text-destructive tl-snr-erc1155tl-raffle-error-text">
-                Cannot claim until the seed has been revealed
+              <Caption>
+                Your Status:{" "}
+                <span className="font-bold tl-snr-data-span">
+                  {raffleState === "REVEALED"
+                    ? userEntry?.entered && userEntry?.isWinner
+                      ? "WINNER"
+                      : "NON WINNER"
+                    : userEntry?.entered
+                    ? "ENTERED"
+                    : "NOT ENTERED"}
+                </span>
               </Caption>
-            )}
-            {raffleState === "ENTRY PERIOD" &&
-              !inputTokenBalance &&
-              Number(inputTokenBalance) <
-                Number(raffleData.raffle.inputTokenAmount) && (
-                <Caption className="text-destructive tl-snr-erc1155tl-raffle-error-text">
-                  You do not own enough{" "}
-                  <a
-                    href={`https://opensea.io/assets/${chainIdToName(
-                      chainId
-                    )}/${raffleData.raffle.inputContractAddress}/${
-                      raffleData.raffle.inputTokenId
-                    }`}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="underline underline-offset-2"
-                  >
-                    tokens
-                  </a>{" "}
-                  to enter the raffle
+            </div>
+            <div className="flex flex-col gap-y-3 text-center mt-4 tl-snr-actions-container">
+              {["NOT OPEN", "ENTRY PERIOD"].includes(raffleState) && (
+                <Button
+                  onClick={enter}
+                  disabled={raffleEntryDisabled}
+                  className="tl-snr-action-button"
+                >
+                  Enter Raffle
+                </Button>
+              )}
+              {["WAITING ON REVEAL", "REVEALED", "CANCELED"].includes(
+                raffleState
+              ) && (
+                <Button
+                  onClick={claim}
+                  disabled={raffleClaimDisabled}
+                  className="tl-snr-action-button"
+                >
+                  Claim Result
+                </Button>
+              )}
+              {raffleState === "NOT OPEN" && (
+                <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                  Raffle entry not open
                 </Caption>
               )}
-            {raffleState === "ENTRY PERIOD" &&
-              userEntry &&
-              userEntry.entered && (
-                <Caption className="text-destructive tl-snr-erc1155tl-raffle-error-text">
-                  You have already entered the raffle
+              {raffleState === "WAITING ON REVEAL" && (
+                <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                  Cannot claim until the seed has been revealed
                 </Caption>
               )}
-            {(raffleState === "REVEALED" || raffleState === "CANCELED") &&
-              userEntry &&
-              !userEntry.entered && (
-                <Caption className="text-destructive tl-snr-erc1155tl-raffle-error-text">
-                  You did not enter this raffle
-                </Caption>
-              )}
-            {(raffleState === "REVEALED" || raffleState === "CANCELED") &&
-              userEntry &&
-              userEntry.claimed && (
-                <Caption className="text-destructive tl-snr-erc1155tl-raffle-error-text">
-                  You have already claimed your result
-                </Caption>
-              )}
-          </div>
+              {raffleState === "ENTRY PERIOD" &&
+                !inputTokenBalance &&
+                Number(inputTokenBalance) <
+                  Number(raffleData.raffle.inputTokenAmount) && (
+                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                    You do not own enough{" "}
+                    <a
+                      href={`https://opensea.io/assets/${chainIdToName(
+                        chainId
+                      )}/${raffleData.raffle.inputContractAddress}/${
+                        raffleData.raffle.inputTokenId
+                      }`}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="underline underline-offset-2 tl-snr-link"
+                    >
+                      tokens
+                    </a>{" "}
+                    to enter the raffle
+                  </Caption>
+                )}
+              {raffleState === "ENTRY PERIOD" &&
+                userEntry &&
+                userEntry.entered && (
+                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                    You have already entered the raffle
+                  </Caption>
+                )}
+              {(raffleState === "REVEALED" || raffleState === "CANCELED") &&
+                userEntry &&
+                !userEntry.entered && (
+                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                    You did not enter this raffle
+                  </Caption>
+                )}
+              {(raffleState === "REVEALED" || raffleState === "CANCELED") &&
+                userEntry &&
+                userEntry.claimed && (
+                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                    You have already claimed your result
+                  </Caption>
+                )}
+            </div>
+          </>
         ) : (
           <Button
             variant="outline"
