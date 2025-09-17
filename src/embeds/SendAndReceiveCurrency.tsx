@@ -249,7 +249,7 @@ const SendAndReceiveCurrencyComponent = ({
     <Wrapper className="tl-snr-root">
       <div className="flex flex-col gap-y-4 tl-snr-redemption-data-container">
         <Paragraph className="font-bold tl-snr-section-title">
-          Currency Redemption Info
+          Redemption Info
         </Paragraph>
         <Caption>
           Stage:{" "}
