@@ -303,7 +303,7 @@ const SendAndReceiveCurrencyComponent = ({
           >
             token
           </a>{" "}
-          required per redemption
+          per redemption
         </Caption>
       </div>
       {address ? (
