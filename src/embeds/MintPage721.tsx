@@ -489,7 +489,7 @@ const MintPage721Component = ({
             {recipient && (
               <div className="flex justify-start gap-x-4 items-center tl-mint-recipient-section">
                 <Caption className="text-accent-foreground tl-mint-recipient-display">
-                  Minting to {abbreviateAddress(recipient)}
+                  Minting for {abbreviateAddress(recipient)}
                 </Caption>
                 <Button
                   variant="link"
@@ -515,7 +515,7 @@ const MintPage721Component = ({
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Mint to Another Wallet</DialogTitle>
+              <DialogTitle>Mint For Another Wallet</DialogTitle>
             </DialogHeader>
             <div className="flex flex-col gap-y-4 tl-mint-recipient-dialog">
               <Input
@@ -569,12 +569,16 @@ const MintPage721Component = ({
                 mintedTokens
                   .sort((a, b) => a.tokenId - b.tokenId)
                   .map((token) => (
-                    <div className="flex flex-col gap-y-1 w-48 tl-mint-success-token-root">
+                    <div
+                      className={`flex flex-col gap-y-1 ${
+                        mintedTokens.length === 1 ? "w-full" : "w-48"
+                      } tl-mint-success-token-root`}
+                    >
                       <div className="aspect-square w-full flex justify-center rounded-md overflow-hidden items-center border-(length:--border-width) border-input tl-mint-success-token-image">
                         <img
                           src={uriToUrl(token.imageUri)}
                           alt={token.title}
-                          className="object-contain"
+                          className="w-full h-full object-contain"
                         />
                       </div>
                       <div className="mt-1 flex justify-between items-center tl-mint-success-token-text">

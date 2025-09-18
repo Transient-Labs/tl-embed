@@ -6,6 +6,7 @@ import { MintPage721 } from "./embeds/MintPage721.tsx";
 import { SignInWithEthereum } from "./embeds/SignInWithEthereum.tsx";
 import { SendAndReceiveERC1155TLRaffle } from "./embeds/SendAndReceiveERC1155TLRaffle.tsx";
 import { SendAndReceiveCurrency } from "./embeds/SendAndReceiveCurrency.tsx";
+import { MintPage1155 } from "./embeds/MintPage1155.tsx";
 
 const WebConnectButton = r2wc(ConnectButton, {
   props: {
@@ -42,6 +43,19 @@ const WebMintPage721 = r2wc(MintPage721, {
   },
 });
 
+const WebMintPage1155 = r2wc(MintPage1155, {
+  props: {
+    chainId: "number",
+    contractAddress: "string",
+    tokenId: "number",
+    mintContractAddress: "string",
+    allowlistUrl: "string",
+    slug: "string",
+    refreshInterval: "number",
+    viewOnTransient: "boolean",
+  },
+});
+
 const WebSnRERC1155TLRaffle = r2wc(SendAndReceiveERC1155TLRaffle, {
   props: {
     chainId: "number",
@@ -62,5 +76,6 @@ customElements.define("tl-connect-button", WebConnectButton);
 customElements.define("tl-siwe-button", WebSiweButton);
 customElements.define("tl-auction", WebAuction);
 customElements.define("tl-mint-page-721", WebMintPage721);
+customElements.define("tl-mint-page-1155", WebMintPage1155);
 customElements.define("tl-snr-erc1155tl-raffle", WebSnRERC1155TLRaffle);
 customElements.define("tl-snr-currency", WebSNRCurrency);
