@@ -328,9 +328,23 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
     <>
       <Wrapper className="tl-snr-root">
         <div className="flex flex-col gap-y-4 tl-snr-redemption-data-container">
-          <Paragraph className="font-bold tl-snr-section-title">
-            Raffle Info
-          </Paragraph>
+          <div className="w-full flex justify-between items-center tl-snr-section-title-wrapper">
+            <Paragraph className="font-bold tl-snr-section-title">
+              Raffle Info
+            </Paragraph>
+            <a
+              href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
+                raffleData.raffle.outputContractAddress
+              }/${raffleData.raffle.outputTokenId}`}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="underline underline-offset-2 tl-snr-link"
+            >
+              <Caption className="font-bold tl-snr-data-span">
+                Token sent to winners
+              </Caption>
+            </a>
+          </div>
           <Caption>
             Stage:{" "}
             <span className="font-bold tl-snr-data-span">{raffleState}</span>
@@ -348,19 +362,6 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
             </span>
           </Caption>
           <Caption>
-            Token sent to winners:{" "}
-            <a
-              href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
-                raffleData.raffle.outputContractAddress
-              }/${raffleData.raffle.outputTokenId}`}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="font-bold underline underline-offset-2 tl-snr-link"
-            >
-              View
-            </a>
-          </Caption>
-          <Caption>
             {raffleData.raffle.inputTokenAmount.toString()}{" "}
             <a
               href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
@@ -370,7 +371,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
               rel="noreferrer noopener"
               className="underline underline-offset-2 tl-snr-link"
             >
-              token
+              token(s)
             </a>{" "}
             required for entry
           </Caption>

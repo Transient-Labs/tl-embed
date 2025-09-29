@@ -54,6 +54,10 @@ In the body...
   <tl-snr-erc1155tl-raffle chain-id="8453" raffle-contract-address="0xE9D8123BF045158B2b7608Cc48A4562770246902"
     refresh-interval="5000"></tl-snr-erc1155tl-raffle>
 
+  <tl-snr-erc1155tl chain-id="8453" contract-address="0x98d90d88632fEB8b6fF509c5bE4c598174Cd2A14"
+    input-contract-address="0xa9e448617188458ff7e2e9ef31596494f7a8ac68" input-token-id="1"
+    refresh-interval="5000"></tl-snr-erc1155tl>
+
   <tl-snr-currency chain-id="8453" contract-address="0xe08B3174D495E04491f9Dd8Ae3d684564A95710C"
     refresh-interval="5000"></tl-snr-currency>
 </body>
