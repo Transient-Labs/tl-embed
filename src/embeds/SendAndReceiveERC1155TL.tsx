@@ -264,17 +264,13 @@ const SendAndReceiveERC1155TLComponent = ({
             </span>
           </Caption>
           <Caption>
-            Max Redemptions:{" "}
-            <span className="font-bold tl-snr-data-span">
-              {redemptionData.maxRedemptions === maxUint64
-                ? "∞"
-                : redemptionData.maxRedemptions.toString()}
-            </span>
-          </Caption>
-          <Caption>
             Number Redeemed:{" "}
             <span className="font-bold tl-snr-data-span">
               {redemptionData.numRedeemed.toString()}
+              {" / "}
+              {redemptionData.maxRedemptions === maxUint64
+                ? "∞"
+                : redemptionData.maxRedemptions.toString()}
             </span>
           </Caption>
           <Caption>
