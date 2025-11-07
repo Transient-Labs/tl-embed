@@ -3,6 +3,10 @@ export interface RpcUrls {
   shape?: string;
   base?: string;
   arbitrum?: string;
+  sepolia?: string;
+  baseSepolia?: string;
+  arbitrumSepolia?: string;
+  shapeSepolia?: string;
 }
 
 export interface TLConfig {
@@ -11,6 +15,7 @@ export interface TLConfig {
   appDescription?: string;
   walletConnectProjectId?: string;
   rpcUrls?: RpcUrls;
+  testnet?: boolean;
 }
 
 export type Address = `0x${string}`;

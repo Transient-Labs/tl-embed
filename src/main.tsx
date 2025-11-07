@@ -16,8 +16,10 @@ const WebConnectButton = r2wc(ConnectButton, {
 });
 const WebSiweButton = r2wc(SignInWithEthereum, {
   props: {
+    chainId: "number",
     siteName: "string",
     termsUrl: "string",
+    nonceSource: "string",
   },
 });
 

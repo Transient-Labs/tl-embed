@@ -6,18 +6,22 @@ import { encodeAbiParameters, keccak256 } from "viem";
 import { useAccount } from "wagmi";
 import { getBlockNumber, signMessage, switchChain } from "wagmi/actions";
 import { createSiweMessage } from "viem/siwe";
-import { toastError } from "@/lib/utils";
+import { isMainnetChain, toastError } from "@/lib/utils";
 import { triggerSiweEvent } from "@/lib/events";
 import { Component } from "@/components/Component";
 
 const SignInWithEthereumComponent = ({
+  chainId,
   siteName,
   termsUrl,
+  nonceSource,
 }: {
+  chainId: number;
   siteName: string;
   termsUrl: string;
+  nonceSource?: string;
 }) => {
-  const { address, chainId } = useAccount();
+  const { address, chainId: currentChainId } = useAccount();
   const { setOpen: openCkModal } = useModal();
 
   async function signIn() {
@@ -28,33 +32,62 @@ const SignInWithEthereumComponent = ({
         return;
       }
 
-      // Switch to mainnet ETH
-      if (!chainId || chainId !== 1) {
+      // Switch to correct chain
+      if (!currentChainId || currentChainId !== 1) {
         await switchChain(web3Config, {
-          chainId: 1,
+          chainId,
         });
       }
 
-      // Create nonce from latest ethereum block number & ethereum address hashed together
-      const blockNumber = await getBlockNumber(web3Config, {
-        chainId: 1,
-      });
-      const nonce = keccak256(
-        encodeAbiParameters(
-          [
-            { name: "blockNumber", type: "uint256" },
-            { name: "userAddress", type: "address" },
-          ],
-          [blockNumber, address]
-        )
-      );
+      // Get nonce
+      let nonce = "";
+      if (nonceSource === "transient") {
+        // Get nonce from Transient API
+        const url = isMainnetChain(chainId)
+          ? "https://api.transient.xyz/v1/account/nonce"
+          : "https://api-dev.transient.xyz/v1/account/nonce";
+
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            raw_address: address,
+            chain: chainId,
+            ecosystem: "EVM",
+          }),
+        });
+
+        if (!response.ok) {
+          toast.error("Failed to fetch nonce from Transient");
+          return;
+        }
+
+        const data = await response.json();
+        nonce = data.nonce;
+      } else {
+        // Create nonce from latest ethereum block number & ethereum address hashed together
+        const blockNumber = await getBlockNumber(web3Config, {
+          chainId,
+        });
+        nonce = keccak256(
+          encodeAbiParameters(
+            [
+              { name: "blockNumber", type: "uint256" },
+              { name: "userAddress", type: "address" },
+            ],
+            [blockNumber, address]
+          )
+        );
+      }
 
       // Create message
       const d = new Date();
       d.setMinutes(d.getMinutes() + 5);
       const message = createSiweMessage({
         address,
-        chainId: 1,
+        chainId,
         domain: window.location.host,
         uri: window.location.href,
         nonce,
@@ -96,15 +129,24 @@ const SignInWithEthereumComponent = ({
 };
 
 export const SignInWithEthereum = ({
+  chainId,
   siteName,
   termsUrl,
+  nonceSource,
 }: {
+  chainId: number;
   siteName: string;
   termsUrl: string;
+  nonceSource?: string;
 }) => {
   return (
     <Component>
-      <SignInWithEthereumComponent siteName={siteName} termsUrl={termsUrl} />
+      <SignInWithEthereumComponent
+        chainId={chainId}
+        siteName={siteName}
+        termsUrl={termsUrl}
+        nonceSource={nonceSource}
+      />
     </Component>
   );
 };

@@ -13,16 +13,28 @@ export function abbreviateAddress(address?: string): string {
   return `${address.slice(0, 6)}···${address.slice(-4)}`
 }
 
+export function isMainnetChain(chainId: number): boolean {
+  return [1, 360, 8453, 42161].includes(chainId);
+}
+
 export function chainIdToName(chainId: number): string {
   switch (chainId) {
     case 1:
       return "ethereum";
+    case 11155111:
+      return "sepolia";
     case 360:
       return "shape";
+    case 11011:
+      return "shape-sepolia";
     case 8453:
       return "base";
+    case 84532:
+      return "base-sepolia";
     case 42161:
       return "arbitrum";
+    case 421614:
+      return "arbitrum-sepolia";
     default:
       return "unknown";
   }
@@ -32,12 +44,20 @@ export function chainIdToBlockExplorer(chainId: number): string {
   switch (chainId) {
     case 1:
       return "https://etherscan.io";
+    case 11155111:
+      return "https://sepolia.etherscan.io";
     case 360:
       return "https://shapescan.xyz";
+    case 11011:
+      return "https://sepolia.shapescan.xyz";
     case 8453:
       return "https://basescan.org";
+    case 84532:
+      return "https://sepolia.basescan.org";
     case 42161:
       return "https://arbiscan.io";
+    case 421614:
+      return "https://sepolia.arbiscan.io";
     default:
       return "";
   }
@@ -61,6 +81,10 @@ export function mintPhaseToText(phase: StackPhase): string {
 export function uriToUrl(uri: string): string {
   if (uri.startsWith("ipfs://")) {
     return uri.replace("ipfs://", "https://ipfs.transientusercontent.xyz/ipfs/")
+  } else if (uri.startsWith("https://ipfs.io/")) {
+    return uri.replace("https://ipfs.io/", "https://ipfs.transientusercontent.xyz/")
+  } else if (uri.startsWith("ar://")) {
+    return uri.replace("ar://", "https://arweave.net/")
   } else {
     return uri
   }

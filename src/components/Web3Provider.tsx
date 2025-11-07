@@ -1,5 +1,14 @@
 import { WagmiProvider, createConfig, http } from "wagmi";
-import { mainnet, base, arbitrum, shape } from "wagmi/chains";
+import {
+  mainnet,
+  base,
+  arbitrum,
+  shape,
+  sepolia,
+  baseSepolia,
+  arbitrumSepolia,
+  shapeSepolia,
+} from "wagmi/chains";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConnectKitProvider, getDefaultConfig } from "connectkit";
 import { config } from "@/lib/constants";
@@ -13,20 +22,37 @@ import { Address } from "@/lib/types";
 export const web3Config = createConfig(
   getDefaultConfig({
     // Your dApps chains
-    chains: [mainnet, shape, base, arbitrum],
+    chains: config?.testnet
+      ? [sepolia, shapeSepolia, baseSepolia, arbitrumSepolia]
+      : [mainnet, shape, base, arbitrum],
     transports: {
       // RPC URL for each chain
       [mainnet.id]: http(
         config?.rpcUrls?.ethereum || "https://ethereum-rpc.publicnode.com"
       ),
+      [sepolia.id]: http(
+        config?.rpcUrls?.sepolia ||
+          "https://ethereum-sepolia-rpc.publicnode.com"
+      ),
       [shape.id]: http(
         config?.rpcUrls?.shape || "https://mainnet.shape.network"
+      ),
+      [shapeSepolia.id]: http(
+        config?.rpcUrls?.shapeSepolia || "https://sepolia.shape.network"
       ),
       [base.id]: http(
         config?.rpcUrls?.base || "https://base-rpc.publicnode.com"
       ),
+      [baseSepolia.id]: http(
+        config?.rpcUrls?.baseSepolia ||
+          "https://base-sepolia-rpc.publicnode.com"
+      ),
       [arbitrum.id]: http(
         config?.rpcUrls?.arbitrum || "https://arbitrum-one-rpc.publicnode.com"
+      ),
+      [arbitrumSepolia.id]: http(
+        config?.rpcUrls?.arbitrumSepolia ||
+          "https://arbitrum-sepolia-rpc.publicnode.com"
       ),
     },
 

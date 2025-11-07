@@ -34,7 +34,7 @@ In the body...
     /* add any style overrides here*/
   </style>
   <!-- Omit any of the components you don't need below -->
-  <tl-connect-button variant="outline"></tl-connect-button>
+  <tl-connect-button variant="default"></tl-connect-button>
 
   <tl-siwe-button site-name="My Site name" terms-url="https://my-site.com/terms"></tl-siwe-button>
 
