@@ -18,7 +18,7 @@ import { useModal } from "connectkit";
 import { Component } from "@/components/Component";
 import { toast } from "sonner";
 import { knownPhrases } from "@/lib/constants";
-import { triggerSNRCurrencyRedemption } from "@/lib/events";
+import { triggerSNRERC1155TLRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
 import Counter from "@/components/Counter";
@@ -45,7 +45,7 @@ const SendAndReceiveERC1155TLComponent = ({
     "NA" | "NOT OPEN" | "OPEN" | "ENDED"
   >("NA");
   const [countdownTimestamp, setCountdownTimestamp] = useState<number | null>(
-    null
+    null,
   );
   const [possibleRedemptions, setPossibleRedemptions] = useState(0);
   const [numRedemptions, setNumRedemptions] = useState(1);
@@ -97,7 +97,7 @@ const SendAndReceiveERC1155TLComponent = ({
       } else {
         setRedemptionState("OPEN");
         setCountdownTimestamp(
-          openAt + duration - now > 30 * 24 * 3600 ? null : openAt + duration
+          openAt + duration - now > 30 * 24 * 3600 ? null : openAt + duration,
         );
       }
 
@@ -112,7 +112,14 @@ const SendAndReceiveERC1155TLComponent = ({
 
   const { data: inputTokenBalance, refetch: refetchInputTokenBalance } =
     useQuery({
-      queryKey: [chainId, contractAddress, address, "input-token-balance"],
+      queryKey: [
+        inputContractAddress,
+        inputTokenId,
+        chainId,
+        contractAddress,
+        address,
+        "input-token-balance",
+      ],
       queryFn: async () => {
         if (!redemptionData) return undefined;
         const balance = await readContract(web3Config, {
@@ -126,7 +133,7 @@ const SendAndReceiveERC1155TLComponent = ({
         });
 
         const possibleNumRedemptions = Math.floor(
-          Number(balance) / Number(redemptionData.inputTokenAmount)
+          Number(balance) / Number(redemptionData.inputTokenAmount),
         );
 
         setPossibleRedemptions(possibleNumRedemptions);
@@ -183,7 +190,7 @@ const SendAndReceiveERC1155TLComponent = ({
         toast.error("Transaction reverted, please try again");
       } else {
         toast.success("Transaction succeeded!");
-        triggerSNRCurrencyRedemption({
+        triggerSNRERC1155TLRedemption({
           sender: address,
           chainId,
           contractAddress: contractAddress as Address,
@@ -218,7 +225,7 @@ const SendAndReceiveERC1155TLComponent = ({
     return Math.min(
       numRemaining,
       possibleRedemptions,
-      maxRedemptionsPerTransaction
+      maxRedemptionsPerTransaction,
     );
   }, [redemptionData, possibleRedemptions, maxRedemptionsPerTransaction]);
 
@@ -277,7 +284,7 @@ const SendAndReceiveERC1155TLComponent = ({
             {redemptionData.inputTokenAmount.toString()}{" "}
             <a
               href={`https://opensea.io/assets/${chainIdToName(
-                chainId
+                chainId,
               )}/${inputContractAddress}/${inputTokenId}`}
               target="_blank"
               rel="noreferrer noopener"

@@ -15,10 +15,10 @@ jobs:
         with:
           fetch-depth: 0  # Required to diff against previous commits
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: '20'
+          bun-version: latest
 
       - name: Check if version already exists
         id: version_check
@@ -38,16 +38,16 @@ jobs:
 
       - name: Install dependencies
         if: steps.version_check.outputs.continue == 'true'
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Build project
         if: steps.version_check.outputs.continue == 'true'
-        run: yarn build
+        run: bun run build
 
       - name: Upload dist folder to BunnyCDN
         if: steps.version_check.outputs.continue == 'true'
-        run: 
-          node script/uploadBundle.js
+        run:
+          bun script/uploadBundle.js
         env:
           BUNNY_ACCESS_KEY: ${{ secrets.BUNNY_ACCESS_KEY }}
           BUNNY_STORAGE_ZONE: transientlabs

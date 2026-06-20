@@ -1,33 +1,73 @@
 # Transient Embeds
-React -> web components that can be used in any framework out there.
+
+Drop-in Web3 building blocks for any website.
+
+These are small, ready-made HTML elements (web components) that add blockchain
+features — connecting a wallet, running an auction, minting an NFT, redeeming
+tokens — to any web page. You add two lines to your page's `<head>`, then place
+the elements you want in the page like regular HTML tags. No React or build step
+required: they work in plain HTML and inside any framework (React, Vue, Svelte,
+WordPress, Webflow, etc.).
+
+## What's included
+
+| Element | What it does |
+| --- | --- |
+| `<tl-connect-button>` | A "Connect Wallet" button. |
+| `<tl-siwe-button>` | "Sign in with Ethereum" — proves a user owns their wallet. |
+| `<tl-auction>` | A live NFT auction (bid, buy now, settle). |
+| `<tl-mint-page-721>` | A mint page for a 1-of-1 / ERC-721 NFT collection. |
+| `<tl-mint-page-1155>` | A mint page for an edition / ERC-1155 token. |
+| `<tl-snr-erc1155tl-raffle>` | "Send and receive" raffle: send tokens in, get a raffle entry. |
+| `<tl-snr-erc1155tl>` | Send tokens in, receive a fixed ERC-1155 token back. |
+| `<tl-snr-erc721tl>` | Send tokens in, receive a freshly minted ERC-721 NFT back (with a reveal). |
+| `<tl-snr-currency>` | Send currency in, redeem according to the contract's rules. |
 
 ## Usage
 
 Use in any webpage!
 
-In the head:
+### 1. Configure and load (in the `<head>`)
+
+`window.tlConfig` is optional — every field has a sensible default — but setting
+`appName` and a `walletConnectProjectId` is recommended for a polished wallet
+flow.
 ```html
 <head>
   <script>
     window.tlConfig = {
-      mode: "light", // or "dark"
-      appName: "My Cool App",
+      mode: "light",                          // "light" or "dark"
+      appName: "My Cool App",                 // shown in the wallet connect dialog
       appDescription: "My cool app's description",
       walletConnectProjectId: "wallet-connect-id",
+      testnet: false,                         // set true to use test networks (Sepolia, etc.)
+
+      // Optional: override the default RPC URL per chain. Any you leave out use
+      // the public default shown below. Testnet keys are only used when testnet: true.
       rpcUrls: {
-        ethereum: "", // defaults to https://ethereum-rpc.publicnode.com
-        shape: "",    // defaults to https://mainnet.shape.network
-        base: "",     // defaults to https://base-rpc.publicnode.com
-        arbitrum: ""  // defaults to https://arbitrum-one-rpc.publicnode.com
+        // Mainnets
+        ethereum: "",       // defaults to https://ethereum-rpc.publicnode.com
+        shape: "",          // defaults to https://mainnet.shape.network
+        base: "",           // defaults to https://base-rpc.publicnode.com
+        arbitrum: "",       // defaults to https://arbitrum-one-rpc.publicnode.com
+        // Testnets (used when testnet: true)
+        sepolia: "",        // defaults to https://ethereum-sepolia-rpc.publicnode.com
+        shapeSepolia: "",   // defaults to https://sepolia.shape.network
+        baseSepolia: "",    // defaults to https://base-sepolia-rpc.publicnode.com
+        arbitrumSepolia: "" // defaults to https://arbitrum-sepolia-rpc.publicnode.com
       }
     }
   </script>
-  <script type="module" crossorigin src="https://cdn.transientlabs.xyz/embeds/[version]/index.js"></script>
-  <link rel="stylesheet" crossorigin href="https://cdn.transientlabs.xyz/embeds/[version]/index.css">
+  <script type="module" src="https://cdn.transientlabs.xyz/embeds/v[version]/index.js"></script>
+  <link rel="stylesheet" href="https://cdn.transientlabs.xyz/embeds/v[version]/index.css">
 </head>
 ```
 
-In the body...
+### 2. Add the elements you want (in the `<body>`)
+
+Each element is configured with HTML attributes (`chain-id`, `contract-address`,
+etc.). Use only the elements you need — you don't have to include all of them.
+
 ```html
 <body>
   <style>
@@ -57,6 +97,10 @@ In the body...
   <tl-snr-erc1155tl chain-id="8453" contract-address="0x98d90d88632fEB8b6fF509c5bE4c598174Cd2A14"
     input-contract-address="0xa9e448617188458ff7e2e9ef31596494f7a8ac68" input-token-id="1"
     refresh-interval="5000"></tl-snr-erc1155tl>
+
+  <tl-snr-erc721tl chain-id="8453" contract-address="0x98d90d88632fEB8b6fF509c5bE4c598174Cd2A14"
+    input-contract-address="0xa9e448617188458ff7e2e9ef31596494f7a8ac68" input-token-id="1"
+    refresh-interval="5000"></tl-snr-erc721tl>
 
   <tl-snr-currency chain-id="8453" contract-address="0xe08B3174D495E04491f9Dd8Ae3d684564A95710C"
     refresh-interval="5000"></tl-snr-currency>
@@ -260,18 +304,41 @@ Custom Class Overrides:
 .tl-snr-actions-container
 .tl-snr-redemption-disabled-text
 .tl-snr-action-button
+.tl-snr-success-dialog-root
+.tl-snr-success-dialog
+.tl-snr-success-token-root
+.tl-snr-success-token-image
+.tl-snr-success-token-text
+.tl-snr-success-token-title
+.tl-snr-success-view-on-opensea-text
+.tl-snr-success-loading-text
 ```
 
 ## Custom Events
 
-You can listen to custom events that get fired by the apps in order to make custom logic. Each event has custom data passed in the `detail.data` field
+The components dispatch events on `document` so you can hook in your own logic
+(analytics, confirmations, redirects, etc.). Each event carries its data on the
+standard `event.detail` field:
 
-```css
-tl-wallet-connect
-tl-wallet-disconnect
-tl-auction-bid
-tl-buy-now
-tl-auction-settle
-tl-mint-721
-tl-siwe
+```js
+document.addEventListener("tl-mint-721", (event) => {
+  console.log("Minted!", event.detail);
+  // e.g. { sender, chainId, contractAddress, logs }
+});
 ```
+
+| Event | Fired when | `event.detail` contains |
+| --- | --- | --- |
+| `tl-wallet-connect` | A wallet connects | `address` |
+| `tl-wallet-disconnect` | A wallet disconnects | _(none)_ |
+| `tl-auction-bid` | A bid is placed | `sender, chainId, contractAddress, tokenId, listing?` |
+| `tl-buy-now` | An item is bought now | `sender, chainId, contractAddress, tokenId, listing?` |
+| `tl-auction-settle` | An auction is settled | `sender, chainId, contractAddress, tokenId, listing?` |
+| `tl-mint-721` | An ERC-721 is minted | `sender, chainId, contractAddress, logs` |
+| `tl-mint-1155` | An ERC-1155 is minted | `sender, chainId, contractAddress, tokenId` |
+| `tl-siwe` | A user signs in with Ethereum | `message, signature` |
+| `tl-snr-erc1155tl-raffle-entry` | A raffle entry is submitted | `sender, chainId, raffleContractAddress` |
+| `tl-snr-erc1155tl-raffle-claim` | A raffle prize is claimed | `sender, chainId, raffleContractAddress, isWinner` |
+| `tl-snr-currency-redemption` | A currency redemption succeeds | `sender, chainId, contractAddress, numRedemptions` |
+| `tl-snr-erc1155tl-redemption` | An ERC-1155 redemption succeeds | `sender, chainId, contractAddress, numRedemptions` |
+| `tl-snr-erc721tl-redemption` | An ERC-721 redemption succeeds | `sender, chainId, contractAddress, numRedemptions, logs` |

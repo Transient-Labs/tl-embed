@@ -77,3 +77,24 @@ export function triggerSNRCurrencyRedemption(data: {
   const event = new CustomEvent('tl-snr-currency-redemption', { detail: data });
   document.dispatchEvent(event);
 }
+
+export function triggerSNRERC1155TLRedemption(data: {
+  sender: Address,
+  chainId: number,
+  contractAddress: Address,
+  numRedemptions: number,
+}) {
+  const event = new CustomEvent('tl-snr-erc1155tl-redemption', { detail: data });
+  document.dispatchEvent(event);
+}
+
+export function triggerSNRERC721TLRedemption(data: {
+  sender: Address,
+  chainId: number,
+  contractAddress: Address,
+  numRedemptions: number,
+  logs: Log[]
+}) {
+  const event = new CustomEvent('tl-snr-erc721tl-redemption', { detail: data });
+  document.dispatchEvent(event);
+}
