@@ -23,19 +23,20 @@
     window.tlConfig = {
       mode: "light",
       rpcUrls: {
+        ethereum: "https://eth-mainnet.g.alchemy.com/v2/98SpYkG31YnJkLbr5dSGMG2rI924IhBl",
         base: "https://base-mainnet.g.alchemy.com/v2/98SpYkG31YnJkLbr5dSGMG2rI924IhBl"
       },
       testnet: false
     }
   </script>
   <script type="module" src="/src/main.tsx"></script>
-
 </head>
 
 <body>
+
   <tl-connect-button variant="outline"></tl-connect-button>
   <!-- <tl-siwe-button chain-id="11155111" site-name="Test Site" terms-url="" nonce-source="transient"></tl-siwe-button> -->
-  <tl-auction chain-id="8453" contract-address="0x2b4b2d47c8db371b006e3df14245c12193a185dc" token-id="1"
+  <tl-auction chain-id="1" contract-address="0x0a44d8e8386c261caf1738d038994f1c65f58dc7" token-id="76"
     auction-house-address="0x6f66b95a0c512f3497fb46660e0bc3b94b989f8d" refresh-interval="10000"></tl-auction>
   <!-- <tl-mint-page-721 chain-id="8453" contract-address="0xb38bd444399cd76c3f91aa2455052834e3451911"
     mint-contract-address="0x384092784cfaa91efaa77870c04d958e20840242"

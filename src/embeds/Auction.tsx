@@ -536,33 +536,21 @@ const AuctionComponent = ({
       <Wrapper className="tl-auction-root">
         {["UPCOMING", "LIVE", "ENDED"].includes(saleState) ? (
           <div className="tl-auction-top-section">
-            <div>
-              <Caption className="tl-auction-price-label">{priceLabel}</Caption>
-              <Title3 className="tl-auction-price-display">
-                {priceToShow} ETH
-              </Title3>
-            </div>
+            <Caption className="tl-auction-price-label">{priceLabel}</Caption>
+            <Title3 className="tl-auction-price-display">
+              {priceToShow} ETH
+            </Title3>
             {listing.highestBidder !== zeroAddress && (
               <div className="mt-1 tl-auction-highest-bidder-section">
                 {saleState === "LIVE" && (
-                  <>
-                    {/* <Caption className="tl-auction-highest-bidder-label">
-                    Highest Bidder
-                  </Caption> */}
-                    <Caption className="tl-auction-highest-bidder-display">
-                      by <AddressDisplay address={listing.highestBidder} />
-                    </Caption>
-                  </>
+                  <Caption className="tl-auction-highest-bidder-display">
+                    by <AddressDisplay address={listing.highestBidder} />
+                  </Caption>
                 )}
                 {saleState === "ENDED" && (
-                  <>
-                    {/* <Caption className="tl-auction-highest-bidder-label">
-                    Winning Bidder
-                  </Caption> */}
-                    <Paragraph className="tl-auction-highest-bidder-display">
-                      by <AddressDisplay address={listing.highestBidder} />
-                    </Paragraph>
-                  </>
+                  <Paragraph className="tl-auction-highest-bidder-display">
+                    by <AddressDisplay address={listing.highestBidder} />
+                  </Paragraph>
                 )}
               </div>
             )}
@@ -739,6 +727,7 @@ const AuctionComponent = ({
                     type="number"
                     className="tl-auction-bid-input"
                     placeholder={formatEther(minBid || BigInt(0))}
+                    defaultValue={parseFloat(formatEther(minBid || BigInt(0)))}
                     onChange={(e) => {
                       setBid(parseEther(e.target.value));
                     }}
@@ -762,6 +751,12 @@ const AuctionComponent = ({
               </div>
               <Caption className="mt-4 tl-auction-min-bid">
                 Minimum Bid: {formatEther(minBid || BigInt(0))} ETH
+              </Caption>
+              <Caption className="mt-2 font-light text-[10px]">
+                Bids in an auction are final and cannot be withdrawn. If you're
+                outbid, your funds are automatically returned. Plus, if a bid is
+                placed in the last five minutes, the auction extends to keep the
+                competition fair.
               </Caption>
             </div>
           </DialogContent>
