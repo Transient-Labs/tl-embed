@@ -385,7 +385,7 @@ export const SendAndReceiveERC1155TL = ({
   refreshInterval: number;
 }) => {
   return (
-    <Component>
+    <Component lazyPlaceholderClassName="min-h-56">
       <SendAndReceiveERC1155TLComponent
         chainId={chainId}
         contractAddress={contractAddress}

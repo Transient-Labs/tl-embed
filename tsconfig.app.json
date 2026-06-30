@@ -22,7 +22,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     /* From shadcn/ui */
-    "baseUrl": ".",
     "paths": {
       "@/*": [
         "./src/*"

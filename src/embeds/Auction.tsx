@@ -68,7 +68,7 @@ const AuctionComponent = ({
   const [priceLabel, setPriceLabel] = useState("");
   const [priceToShow, setPriceToShow] = useState("");
   const [countdownTimestamp, setCountdownTimestamp] = useState<number | null>(
-    null
+    null,
   );
   const [open, setOpen] = useState(false);
   const [bid, setBid] = useState<bigint | null>(null);
@@ -264,14 +264,14 @@ const AuctionComponent = ({
         ...listCanceledLogs.map((log) => ({
           type: "cancel",
           data: log,
-        }))
+        })),
       );
       logs.push(...bidLogs.map((log) => ({ type: "bid", data: log })));
       logs.push(
         ...auctionSettleLogs.map((log) => ({
           type: "settle",
           data: log,
-        }))
+        })),
       );
       logs.push(...buyNowLogs.map((log) => ({ type: "buyNow", data: log })));
 
@@ -794,7 +794,7 @@ export const Auction = ({
   viewOnTransient?: boolean;
 }) => {
   return (
-    <Component>
+    <Component lazyPlaceholderClassName="min-h-56">
       <AuctionComponent
         chainId={chainId}
         contractAddress={contractAddress}

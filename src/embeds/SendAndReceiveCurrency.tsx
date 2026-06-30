@@ -383,7 +383,7 @@ export const SendAndReceiveCurrency = ({
   refreshInterval: number;
 }) => {
   return (
-    <Component>
+    <Component lazyPlaceholderClassName="min-h-56">
       <SendAndReceiveCurrencyComponent
         chainId={chainId}
         contractAddress={contractAddress}

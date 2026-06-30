@@ -15,7 +15,7 @@ export const ConnectButton = ({
     | "link";
 }) => {
   return (
-    <Component sendWalletEvents={true}>
+    <Component sendWalletEvents={true} lazyMount={false}>
       <ConnectKitButton.Custom>
         {({ isConnected, show, address, ensName }) => {
           return (

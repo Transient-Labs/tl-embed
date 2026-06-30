@@ -510,7 +510,7 @@ export const SendAndReceiveERC1155TLRaffle = ({
   refreshInterval: number;
 }) => {
   return (
-    <Component>
+    <Component lazyPlaceholderClassName="min-h-56">
       <SendAndReceiveERC1155TLRaffleComponent
         chainId={chainId}
         raffleContractAddress={raffleContractAddress}

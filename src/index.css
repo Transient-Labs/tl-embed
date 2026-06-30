@@ -132,3 +132,15 @@ input[type=number]::-webkit-outer-spin-button {
 input[type=number] {
   -moz-appearance: textfield;
 }
+
+tl-auction,
+tl-connect-button,
+tl-mint-page-721,
+tl-mint-page-1155,
+tl-siwe-button,
+tl-snr-currency,
+tl-snr-erc1155tl,
+tl-snr-erc1155tl-raffle,
+tl-snr-erc721tl {
+  display: block;
+}

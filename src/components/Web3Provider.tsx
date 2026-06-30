@@ -28,31 +28,31 @@ export const web3Config = createConfig(
     transports: {
       // RPC URL for each chain
       [mainnet.id]: http(
-        config?.rpcUrls?.ethereum || "https://ethereum-rpc.publicnode.com"
+        config?.rpcUrls?.ethereum || "https://ethereum-rpc.publicnode.com",
       ),
       [sepolia.id]: http(
         config?.rpcUrls?.sepolia ||
-          "https://ethereum-sepolia-rpc.publicnode.com"
+          "https://ethereum-sepolia-rpc.publicnode.com",
       ),
       [shape.id]: http(
-        config?.rpcUrls?.shape || "https://mainnet.shape.network"
+        config?.rpcUrls?.shape || "https://mainnet.shape.network",
       ),
       [shapeSepolia.id]: http(
-        config?.rpcUrls?.shapeSepolia || "https://sepolia.shape.network"
+        config?.rpcUrls?.shapeSepolia || "https://sepolia.shape.network",
       ),
       [base.id]: http(
-        config?.rpcUrls?.base || "https://base-rpc.publicnode.com"
+        config?.rpcUrls?.base || "https://base-rpc.publicnode.com",
       ),
       [baseSepolia.id]: http(
         config?.rpcUrls?.baseSepolia ||
-          "https://base-sepolia-rpc.publicnode.com"
+          "https://base-sepolia-rpc.publicnode.com",
       ),
       [arbitrum.id]: http(
-        config?.rpcUrls?.arbitrum || "https://arbitrum-one-rpc.publicnode.com"
+        config?.rpcUrls?.arbitrum || "https://arbitrum-one-rpc.publicnode.com",
       ),
       [arbitrumSepolia.id]: http(
         config?.rpcUrls?.arbitrumSepolia ||
-          "https://arbitrum-sepolia-rpc.publicnode.com"
+          "https://arbitrum-sepolia-rpc.publicnode.com",
       ),
     },
 
@@ -62,7 +62,8 @@ export const web3Config = createConfig(
     // Required App Info
     appName: config?.appName || "",
     appDescription: config?.appDescription || "",
-  })
+    enableAaveAccount: false,
+  }),
 );
 
 const queryClient = new QueryClient();

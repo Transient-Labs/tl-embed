@@ -77,8 +77,8 @@ const SignInWithEthereumComponent = ({
               { name: "blockNumber", type: "uint256" },
               { name: "userAddress", type: "address" },
             ],
-            [blockNumber, address]
-          )
+            [blockNumber, address],
+          ),
         );
       }
 
@@ -140,7 +140,7 @@ export const SignInWithEthereum = ({
   nonceSource?: string;
 }) => {
   return (
-    <Component>
+    <Component lazyMount={false}>
       <SignInWithEthereumComponent
         chainId={chainId}
         siteName={siteName}

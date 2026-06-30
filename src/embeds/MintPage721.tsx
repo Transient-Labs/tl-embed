@@ -666,7 +666,7 @@ export const MintPage721 = ({
   viewOnTransient?: boolean;
 }) => {
   return (
-    <Component>
+    <Component lazyPlaceholderClassName="min-h-56">
       <MintPage721Component
         chainId={chainId}
         contractAddress={contractAddress}

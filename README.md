@@ -107,6 +107,21 @@ etc.). Use only the elements you need — you don't have to include all of them.
 </body>
 ```
 
+## Lazy Loading
+
+Embeds lazy-mount by default. Each element first renders a lightweight
+placeholder, then mounts the full React/Web3 component when it enters the
+viewport. Blockchain reads and polling do not start until that mount happens.
+
+After an embed mounts once, it stays mounted even if the user scrolls away. This
+keeps wallet state, open dialogs, form input, and cached query data stable. It
+also means polling continues for embeds that have already been viewed.
+
+The bundled stylesheet sets all `<tl-...>` custom elements to `display: block`
+so they behave like normal page sections and reserve predictable layout space.
+Keep the stylesheet loaded, or add equivalent host-page CSS if you are replacing
+the default styles.
+
 ## Style Overrides
 
 You need to add the style overrides in the body
@@ -195,6 +210,7 @@ CSS Variables:
 Custom Class Overrides:
 ```css
 .tl-root
+.tl-lazy-placeholder
 .tl-address-display
 .tl-dialog-overlay
 .tl-dialog-content
