@@ -304,6 +304,7 @@ Custom Class Overrides:
 .tl-mint-recipient-dialog
 .tl-mint-success-token-root
 .tl-mint-success-token-image
+.tl-mint-success-token-placeholder
 .tl-mint-success-token-text
 .tl-mint-success-token-title
 .tl-mint-success-view-on-opensea-text
