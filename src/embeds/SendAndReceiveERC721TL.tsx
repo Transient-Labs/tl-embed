@@ -17,12 +17,12 @@ import { Button } from "@/components/ui/button";
 import { useModal } from "connectkit";
 import { Component } from "@/components/Component";
 import { toast } from "sonner";
-import { ERC721_TRANSFER, knownPhrases } from "@/lib/constants";
+import { ERC721_TRANSFER } from "@/lib/constants";
 import { triggerSNRERC721TLRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
 import Counter from "@/components/Counter";
-import { chainIdToName, uriToUrl } from "@/lib/utils";
+import { chainIdToName, toastError, uriToUrl } from "@/lib/utils";
 import { CountdownTimer } from "@/components/Countdown";
 import {
   Dialog,
@@ -259,18 +259,7 @@ const SendAndReceiveERC721TLComponent = ({
       setMintedTokens([...tokenData]);
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 

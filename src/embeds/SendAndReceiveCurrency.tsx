@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { useModal } from "connectkit";
 import { Component } from "@/components/Component";
 import { toast } from "sonner";
-import { knownPhrases } from "@/lib/constants";
 import { triggerSNRCurrencyRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
@@ -25,6 +24,7 @@ import {
   abbreviateAddress,
   chainIdToBlockExplorer,
   chainIdToName,
+  toastError,
 } from "@/lib/utils";
 
 const SendAndReceiveCurrencyComponent = ({
@@ -196,18 +196,7 @@ const SendAndReceiveCurrencyComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 

@@ -25,7 +25,7 @@ import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
 import { useModal } from "connectkit";
 import { Component } from "@/components/Component";
-import { chainIdToName } from "@/lib/utils";
+import { chainIdToName, toastError } from "@/lib/utils";
 import { SquareArrowOutUpRightIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -36,7 +36,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { config, knownPhrases } from "@/lib/constants";
+import { config } from "@/lib/constants";
 import {
   triggerAuctionBidEvent,
   triggerAuctionSettleEvent,
@@ -392,18 +392,7 @@ const AuctionComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 
@@ -455,18 +444,7 @@ const AuctionComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 
@@ -516,18 +494,7 @@ const AuctionComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 
@@ -579,6 +546,7 @@ const AuctionComponent = ({
                   <Button
                     className="tl-auction-submit-bid-button"
                     onClick={() => {
+                      setBid(minBid);
                       setOpen(true);
                     }}
                   >
@@ -687,23 +655,23 @@ const AuctionComponent = ({
                       {log.type === "bid" && (
                         <Paragraph className="tl-auction-history-bid-entry">
                           <AddressDisplay address={log.data.args.sender!} /> bid{" "}
-                          {formatEther(log.data.args.listing?.highestBid!)} ETH
+                          {formatEther(log.data.args.listing!.highestBid)} ETH
                         </Paragraph>
                       )}
                       {log.type === "settle" && (
                         <Paragraph className="tl-auction-history-settle-entry">
                           <AddressDisplay
-                            address={log.data.args.listing?.highestBidder!}
+                            address={log.data.args.listing!.highestBidder}
                           />{" "}
                           won the auction for{" "}
-                          {formatEther(log.data.args.listing?.highestBid!)} ETH
+                          {formatEther(log.data.args.listing!.highestBid)} ETH
                         </Paragraph>
                       )}
                       {log.type === "buyNow" && (
                         <Paragraph className="tl-auction-history-buy-now-entry">
                           <AddressDisplay address={log.data.args.sender!} />{" "}
                           bought for{" "}
-                          {formatEther(log.data.args.listing?.buyNowPrice!)} ETH
+                          {formatEther(log.data.args.listing!.buyNowPrice)} ETH
                         </Paragraph>
                       )}
                     </div>
@@ -713,7 +681,13 @@ const AuctionComponent = ({
             </Dialog>
           )}
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+          open={open}
+          onOpenChange={(nextOpen) => {
+            setBid(nextOpen ? minBid : null);
+            setOpen(nextOpen);
+          }}
+        >
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="tl-auction-bid-title">
@@ -729,7 +703,9 @@ const AuctionComponent = ({
                     placeholder={formatEther(minBid || BigInt(0))}
                     defaultValue={parseFloat(formatEther(minBid || BigInt(0)))}
                     onChange={(e) => {
-                      setBid(parseEther(e.target.value));
+                      setBid(
+                        e.target.value ? parseEther(e.target.value) : null,
+                      );
                     }}
                   />
                   <Paragraph className="absolute right-2 top-1/2 -translate-y-1/2 text-foreground/50">

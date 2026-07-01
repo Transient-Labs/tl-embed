@@ -90,15 +90,14 @@ export function uriToUrl(uri: string): string {
   }
 }
 
-export function toastError(e: any) {
-  // @ts-ignore
-  if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-    // @ts-ignore
-    toast.error(e.message);
+export function toastError(e: unknown) {
+  const message = e instanceof Error ? e.message : String(e);
+
+  if (!knownPhrases.some((phrase) => message.includes(phrase.phrase))) {
+    toast.error(message);
   } else {
     knownPhrases.forEach((phrase) => {
-      // @ts-ignore
-      if (e.message.includes(phrase.phrase) && phrase.message) {
+      if (message.includes(phrase.phrase) && phrase.message) {
         toast.error(phrase.message);
       }
     });

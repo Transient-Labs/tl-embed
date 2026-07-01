@@ -12,6 +12,7 @@ import {
   abbreviateAddress,
   chainIdToName,
   mintPhaseToText,
+  toastError,
   uriToUrl,
 } from "@/lib/utils";
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
@@ -37,11 +38,17 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SquareArrowUpRightIcon } from "lucide-react";
-import { ERC721_TRANSFER, knownPhrases } from "@/lib/constants";
+import { ERC721_TRANSFER } from "@/lib/constants";
 import { triggerMint721Event } from "@/lib/events";
 import { useModal } from "connectkit";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
+
+type MintedToken = {
+  tokenId: number;
+  title?: string;
+  imageUri?: string;
+};
 
 const MintPage721Component = ({
   chainId,
@@ -66,9 +73,7 @@ const MintPage721Component = ({
   const [numMinted, setNumMinted] = useState(BigInt(0));
   const [transacting, setTransacting] = useState(false);
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
-  const [mintedTokens, setMintedTokens] = useState<
-    { tokenId: number; title: string; imageUri: string }[]
-  >([]);
+  const [mintedTokens, setMintedTokens] = useState<MintedToken[]>([]);
   const [allowlistInfo, setAllowlistInfo] = useState<AllowlistInfo | null>(
     null
   );
@@ -314,10 +319,10 @@ const MintPage721Component = ({
           recipient,
           BigInt(numToMint),
           stack.phase === StackPhase.PRESALE
-            ? allowlistInfo?.numCanMint!
+            ? allowlistInfo!.numCanMint
             : BigInt(0),
           (stack.phase === StackPhase.PRESALE
-            ? allowlistInfo?.proof!
+            ? allowlistInfo!.proof
             : []) as `0x${string}`[],
         ],
         chainId,
@@ -355,49 +360,48 @@ const MintPage721Component = ({
         .map((log) => parseInt(log.topics[3]!, 16))
         .sort();
 
-      const tokenData: { tokenId: number; title: string; imageUri: string }[] =
-        [];
-      for (let i = 0; i < tokenIds.length; i++) {
-        const uri = await readContract(web3Config, {
-          address: contractAddress as Address,
-          abi: parseAbi([
-            "function tokenURI(uint256 tokenId) external view returns (string memory)",
-          ]),
-          functionName: "tokenURI",
-          args: [BigInt(tokenIds[i])],
-          chainId,
-        });
+      const tokenData: MintedToken[] = [];
+      for (const tokenId of tokenIds) {
+        try {
+          const uri = await readContract(web3Config, {
+            address: contractAddress as Address,
+            abi: parseAbi([
+              "function tokenURI(uint256 tokenId) external view returns (string memory)",
+            ]),
+            functionName: "tokenURI",
+            args: [BigInt(tokenId)],
+            chainId,
+          });
 
-        const r = await fetch(uriToUrl(uri));
+          const r = await fetch(uriToUrl(uri));
 
-        if (!r.ok) {
-          toast.warning("Something went wrong when fetching token data");
-          continue;
+          if (!r.ok) {
+            tokenData.push({ tokenId });
+            continue;
+          }
+
+          const data: any = await r.json();
+          const imageUri = typeof data.image === "string" ? data.image : "";
+
+          if (!imageUri) {
+            tokenData.push({ tokenId });
+            continue;
+          }
+
+          tokenData.push({
+            tokenId,
+            title:
+              typeof data.name === "string" ? data.name : `Token #${tokenId}`,
+            imageUri,
+          });
+        } catch {
+          tokenData.push({ tokenId });
         }
-
-        const data = await r.json();
-
-        tokenData.push({
-          tokenId: tokenIds[i],
-          title: data.name,
-          imageUri: data.image,
-        });
       }
       setMintedTokens([...tokenData]);
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 
@@ -575,15 +579,19 @@ const MintPage721Component = ({
                       } tl-mint-success-token-root`}
                     >
                       <div className="aspect-square w-full flex justify-center rounded-md overflow-hidden items-center border-(length:--border-width) border-input tl-mint-success-token-image">
-                        <img
-                          src={uriToUrl(token.imageUri)}
-                          alt={token.title}
-                          className="w-full h-full object-contain"
-                        />
+                        {token.imageUri ? (
+                          <img
+                            src={uriToUrl(token.imageUri)}
+                            alt={token.title ?? `Token #${token.tokenId}`}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-muted/60 animate-pulse tl-mint-success-token-placeholder" />
+                        )}
                       </div>
                       <div className="mt-1 flex justify-between items-center tl-mint-success-token-text">
                         <Caption className="tl-mint-success-token-title">
-                          {token.title}
+                          {token.title ?? `Token #${token.tokenId}`}
                         </Caption>
                         <a
                           href={`https://opensea.io/item/${chainIdToName(

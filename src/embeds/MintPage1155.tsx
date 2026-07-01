@@ -12,6 +12,7 @@ import {
   abbreviateAddress,
   chainIdToName,
   mintPhaseToText,
+  toastError,
   uriToUrl,
 } from "@/lib/utils";
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
@@ -37,7 +38,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SquareArrowUpRightIcon } from "lucide-react";
-import { knownPhrases } from "@/lib/constants";
 import { triggerMint1155Event } from "@/lib/events";
 import { useModal } from "connectkit";
 import { Wrapper } from "@/components/Wrapper";
@@ -317,10 +317,10 @@ const MintPage1155Component = ({
           recipient,
           BigInt(numToMint),
           stack.phase === StackPhase.PRESALE
-            ? allowlistInfo?.numCanMint!
+            ? allowlistInfo!.numCanMint
             : BigInt(0),
           (stack.phase === StackPhase.PRESALE
-            ? allowlistInfo?.proof!
+            ? allowlistInfo!.proof
             : []) as `0x${string}`[],
         ],
         chainId,
@@ -383,18 +383,7 @@ const MintPage1155Component = ({
       setMintedTokens([...tokenData]);
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 

@@ -18,14 +18,13 @@ import { Button } from "@/components/ui/button";
 import { useModal } from "connectkit";
 import { Component } from "@/components/Component";
 import { toast } from "sonner";
-import { knownPhrases } from "@/lib/constants";
 import {
   triggerSNRERC1155TLRaffleClaim,
   triggerSNRERC1155TLRaffleEntry,
 } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
-import { chainIdToName } from "@/lib/utils";
+import { chainIdToName, toastError } from "@/lib/utils";
 
 const SendAndReceiveERC1155TLRaffleComponent = ({
   chainId,
@@ -228,18 +227,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 
@@ -287,18 +275,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      // @ts-ignore
-      if (!knownPhrases.some((phrase) => e.message.includes(phrase.phrase))) {
-        // @ts-ignore
-        toast.error(e.message);
-      } else {
-        knownPhrases.forEach((phrase) => {
-          // @ts-ignore
-          if (e.message.includes(phrase.phrase) && phrase.message) {
-            toast.error(phrase.message);
-          }
-        });
-      }
+      toastError(e);
     }
   }
 

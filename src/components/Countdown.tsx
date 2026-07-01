@@ -6,15 +6,13 @@ import { Caption, Title4 } from "./ui/typography";
 dayjs.extend(duration);
 
 export const Countdown = ({ endTime }: { endTime: number | null }) => {
-  if (!endTime) return null;
-
-  const [time, setTime] = useState<string>(() => null!);
+  const [time, setTime] = useState<string | null>(null);
 
   useEffect(() => {
-    let tm: NodeJS.Timeout;
+    if (!endTime) return;
 
     const update = () =>
-      setTime((): any => {
+      setTime(() => {
         const diff = dayjs.duration(dayjs(endTime * 1000).diff(dayjs())); // endTime is in seconds
         const n = (v: number) => v.toString().padStart(2, "0");
 
@@ -35,11 +33,13 @@ export const Countdown = ({ endTime }: { endTime: number | null }) => {
         ].join("");
       });
 
+    const tm = setInterval(update, 1000);
     update();
-    tm = setInterval(update, 1000);
 
     return () => clearInterval(tm);
   }, [endTime]);
+
+  if (!endTime) return null;
 
   return time || "00d 00h 00m 00s";
 };
