@@ -17,7 +17,7 @@ import {
 } from "@/lib/utils";
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Address, formatEther, isAddress, parseAbi } from "viem";
 import { useAccount } from "wagmi";
 import {
@@ -74,14 +74,15 @@ const MintPage721Component = ({
   const [transacting, setTransacting] = useState(false);
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
   const [mintedTokens, setMintedTokens] = useState<MintedToken[]>([]);
+  const mintRunId = useRef(0);
   const [allowlistInfo, setAllowlistInfo] = useState<AllowlistInfo | null>(
-    null
+    null,
   );
   const [merkleTree, setMerkleTree] = useState<StandardMerkleTree<
     string[]
   > | null>(null);
   const [recipientOverride, setRecipientOverride] = useState<Address | null>(
-    null
+    null,
   );
   const [recipientDialogOpen, setRecipientDialogOpen] = useState(false);
   const recipient = useMemo(() => {
@@ -164,6 +165,47 @@ const MintPage721Component = ({
     setNumMinted(data);
   }
 
+  // Fetch a single token's metadata with backoff retry (3 attempts total)
+  async function fetchTokenMetadata(tokenId: number): Promise<MintedToken> {
+    const delays = [5000, 10_000]; // backoff before retries
+    for (let attempt = 0; attempt <= delays.length; attempt++) {
+      try {
+        const uri = await readContract(web3Config, {
+          address: contractAddress as Address,
+          abi: parseAbi([
+            "function tokenURI(uint256 tokenId) external view returns (string memory)",
+          ]),
+          functionName: "tokenURI",
+          args: [BigInt(tokenId)],
+          chainId,
+        });
+
+        const r = await fetch(uriToUrl(uri));
+
+        if (r.ok) {
+          const data: any = await r.json();
+          const imageUri = typeof data.image === "string" ? data.image : "";
+          if (imageUri) {
+            return {
+              tokenId,
+              title:
+                typeof data.name === "string" ? data.name : `Token #${tokenId}`,
+              imageUri,
+            };
+          }
+        }
+      } catch {
+        // fall through to retry / final placeholder
+      }
+
+      if (attempt < delays.length) {
+        await new Promise((res) => setTimeout(res, delays[attempt]));
+      }
+    }
+
+    return { tokenId }; // failed -> "Loading…" placeholder in the UI
+  }
+
   // Get number minted
   useEffect(() => {
     if (recipient) {
@@ -194,7 +236,7 @@ const MintPage721Component = ({
       ) {
         const allowance = Math.max(
           Number(allowlistInfo.numCanMint - numMinted),
-          0
+          0,
         );
         return BigInt(allowance) > stack.data.supply
           ? Number(stack.data.supply)
@@ -202,7 +244,7 @@ const MintPage721Component = ({
       } else if (stack.phase === StackPhase.PUBLIC_SALE) {
         const allowance = Math.max(
           Number(stack.data.allowance - BigInt(numMinted)),
-          0
+          0,
         );
         return BigInt(allowance) > stack.data.supply
           ? Number(stack.data.supply)
@@ -350,55 +392,30 @@ const MintPage721Component = ({
       });
       refetchStack();
 
-      // close transaction modal and open success modal
-      setTransacting(false);
-      setSuccessDialogOpen(true);
+      // New run: invalidate any in-flight metadata fetches from a prior mint
+      const runId = ++mintRunId.current;
 
-      // parse logs and show success modal
+      // parse logs for the newly minted token ids
       const tokenIds = logs
         .filter((log) => log.topics[0] === ERC721_TRANSFER)
         .map((log) => parseInt(log.topics[3]!, 16))
-        .sort();
+        .sort((a, b) => a - b);
 
-      const tokenData: MintedToken[] = [];
-      for (const tokenId of tokenIds) {
-        try {
-          const uri = await readContract(web3Config, {
-            address: contractAddress as Address,
-            abi: parseAbi([
-              "function tokenURI(uint256 tokenId) external view returns (string memory)",
-            ]),
-            functionName: "tokenURI",
-            args: [BigInt(tokenId)],
-            chainId,
-          });
+      // Seed placeholder cards BEFORE opening the dialog so stale tokens from a
+      // previous mint don't flash, then close the tx modal and open success.
+      setMintedTokens(tokenIds.map((tokenId) => ({ tokenId })));
+      setTransacting(false);
+      setSuccessDialogOpen(true);
 
-          const r = await fetch(uriToUrl(uri));
-
-          if (!r.ok) {
-            tokenData.push({ tokenId });
-            continue;
-          }
-
-          const data: any = await r.json();
-          const imageUri = typeof data.image === "string" ? data.image : "";
-
-          if (!imageUri) {
-            tokenData.push({ tokenId });
-            continue;
-          }
-
-          tokenData.push({
-            tokenId,
-            title:
-              typeof data.name === "string" ? data.name : `Token #${tokenId}`,
-            imageUri,
-          });
-        } catch {
-          tokenData.push({ tokenId });
-        }
-      }
-      setMintedTokens([...tokenData]);
+      // Resolve metadata in parallel; update each card as it lands.
+      tokenIds.forEach((tokenId) => {
+        fetchTokenMetadata(tokenId).then((result) => {
+          if (mintRunId.current !== runId) return; // stale run, ignore
+          setMintedTokens((prev) =>
+            prev.map((t) => (t.tokenId === tokenId ? result : t)),
+          );
+        });
+      });
     } catch (e) {
       setTransacting(false);
       toastError(e);
@@ -428,7 +445,7 @@ const MintPage721Component = ({
         <div className="flex justify-between items-center tl-mint-middle-section">
           <div className="flex flex-col gap-y-2 tl-mint-middle-left-section">
             {[StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(
-              stack.phase
+              stack.phase,
             ) && (
               <Caption className="tl-mint-allowance-caption">
                 Allowance: {numCanMint}
@@ -439,7 +456,7 @@ const MintPage721Component = ({
             )}
             <Title2 className="tl-mint-price">{formatEther(price)} ETH</Title2>
             {[StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(
-              stack.phase
+              stack.phase,
             ) && (
               <Caption className="text-muted-foreground tl-mint-protocol-fee-caption">
                 + {formatEther(stack.protocolFee)} ETH mint fee
@@ -447,7 +464,7 @@ const MintPage721Component = ({
             )}
           </div>
           {[StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(
-            stack.phase
+            stack.phase,
           ) && (
             <div className="flex flex-col gap-y-2 tl-mint-middle-right-section">
               <Counter
@@ -533,7 +550,7 @@ const MintPage721Component = ({
                 onClick={() => {
                   const recipientAddress = (
                     document.getElementById(
-                      "other-recipient-input"
+                      "other-recipient-input",
                     ) as HTMLInputElement
                   ).value;
 
@@ -548,8 +565,8 @@ const MintPage721Component = ({
 
                   toast.success(
                     `${abbreviateAddress(
-                      recipientAddress
-                    )} is the new recipient`
+                      recipientAddress,
+                    )} is the new recipient`,
                   );
                   setRecipientOverride(recipientAddress as Address);
                   setRecipientDialogOpen(false);
@@ -590,12 +607,18 @@ const MintPage721Component = ({
                         )}
                       </div>
                       <div className="mt-1 flex justify-between items-center tl-mint-success-token-text">
-                        <Caption className="tl-mint-success-token-title">
-                          {token.title ?? `Token #${token.tokenId}`}
+                        <Caption
+                          className={`tl-mint-success-token-title ${
+                            token.imageUri ? "" : "animate-pulse"
+                          }`}
+                        >
+                          {token.imageUri
+                            ? (token.title ?? `Token #${token.tokenId}`)
+                            : "Loading…"}
                         </Caption>
                         <a
                           href={`https://opensea.io/item/${chainIdToName(
-                            chainId
+                            chainId,
                           )}/${contractAddress}/${token.tokenId}`}
                           target="_blank"
                         >
@@ -623,10 +646,10 @@ const MintPage721Component = ({
             stack.phase === StackPhase.UPCOMING
               ? "Mint opens in"
               : stack.phase === StackPhase.PRESALE
-              ? "Presale ends in"
-              : stack.phase === StackPhase.PUBLIC_SALE
-              ? "Sale ends in"
-              : ""
+                ? "Presale ends in"
+                : stack.phase === StackPhase.PUBLIC_SALE
+                  ? "Sale ends in"
+                  : ""
           }
           endTime={countdownTimestamp}
         />
@@ -639,10 +662,10 @@ const MintPage721Component = ({
               ? slug
                 ? `https://transient.xyz/mint/${slug}`
                 : `https://transient.xyz/nfts/${chainIdToName(
-                    chainId
+                    chainId,
                   )}/${contractAddress}`
               : `https://opensea.io/assets/${chainIdToName(
-                  chainId
+                  chainId,
                 )}/${contractAddress}`
           }
           target="_blank"
