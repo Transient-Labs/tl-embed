@@ -42,7 +42,6 @@ const SendAndReceiveCurrencyComponent = ({
   const [redemptionState, setRedemptionState] = useState<
     "NA" | "NOT OPEN" | "OPEN" | "ENDED"
   >("NA");
-  const [possibleRedemptions, setPossibleRedemptions] = useState(0);
   const [numRedemptions, setNumRedemptions] = useState(1);
   const [transacting, setTransacting] = useState(false);
 
@@ -126,12 +125,6 @@ const SendAndReceiveCurrencyComponent = ({
           chainId,
         });
 
-        const possibleNumRedemptions = Math.floor(
-          Number(balance) / Number(redemptionData.inputTokenAmount)
-        );
-
-        setPossibleRedemptions(possibleNumRedemptions);
-
         return balance;
       },
       refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
@@ -199,6 +192,13 @@ const SendAndReceiveCurrencyComponent = ({
       toastError(e);
     }
   }
+
+  const possibleRedemptions = useMemo(() => {
+    if (!inputTokenBalance || !redemptionData) return 0;
+    return Math.floor(
+      Number(inputTokenBalance) / Number(redemptionData.inputTokenAmount)
+    );
+  }, [inputTokenBalance, redemptionData]);
 
   const redemptionLimit = useMemo(() => {
     if (!redemptionData) return 0;
