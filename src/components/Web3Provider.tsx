@@ -12,12 +12,14 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConnectKitProvider, getDefaultConfig } from "connectkit";
 import { config } from "@/lib/constants";
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
+import { getAccount, watchAccount } from "wagmi/actions";
 import {
   triggerWalletConnectEvent,
   triggerWalletDisconnectEvent,
+  triggerWalletStatusChangeEvent,
 } from "@/lib/events";
-import { Address } from "@/lib/types";
+import { Address, WalletStatus } from "@/lib/types";
 
 export const web3Config = createConfig(
   getDefaultConfig({
@@ -68,6 +70,93 @@ export const web3Config = createConfig(
 
 const queryClient = new QueryClient();
 
+let activeWalletStatusWatchers = 0;
+let walletEventSenderCount = 0;
+let unwatchWalletAccount: (() => void) | undefined;
+let currentWalletStatus: WalletStatus | undefined;
+
+const walletStatusFromAccount = (
+  account: ReturnType<typeof getAccount>,
+): WalletStatus => ({
+  status: account.status,
+  isConnected: account.isConnected,
+  address: account.address as Address | undefined,
+  chainId: account.chainId,
+});
+
+const walletStatusChanged = (
+  previous: WalletStatus | undefined,
+  next: WalletStatus,
+) =>
+  !previous ||
+  previous.status !== next.status ||
+  previous.isConnected !== next.isConnected ||
+  previous.address !== next.address ||
+  previous.chainId !== next.chainId;
+
+const setWalletStatus = (next: WalletStatus) => {
+  const previous = currentWalletStatus ?? window.tlWallet;
+  const changed = walletStatusChanged(previous, next);
+
+  currentWalletStatus = next;
+  window.tlWallet = next;
+
+  if (!changed) return false;
+
+  triggerWalletStatusChangeEvent(next);
+
+  if (walletEventSenderCount > 0) {
+    if (!previous?.isConnected && next.isConnected && next.address) {
+      triggerWalletConnectEvent({ address: next.address });
+    }
+
+    if (previous?.isConnected && !next.isConnected) {
+      triggerWalletDisconnectEvent();
+    }
+  }
+
+  return true;
+};
+
+const registerWalletStatusWatcher = (sendWalletEvents?: boolean) => {
+  activeWalletStatusWatchers += 1;
+
+  const hadWalletEventSenders = walletEventSenderCount > 0;
+  if (sendWalletEvents) walletEventSenderCount += 1;
+
+  const changed = setWalletStatus(walletStatusFromAccount(getAccount(web3Config)));
+
+  if (
+    sendWalletEvents &&
+    !hadWalletEventSenders &&
+    !changed &&
+    currentWalletStatus?.isConnected &&
+    currentWalletStatus.address
+  ) {
+    triggerWalletConnectEvent({ address: currentWalletStatus.address });
+  }
+
+  if (!unwatchWalletAccount) {
+    unwatchWalletAccount = watchAccount(web3Config, {
+      onChange: (account) => {
+        setWalletStatus(walletStatusFromAccount(account));
+      },
+    });
+  }
+
+  return () => {
+    activeWalletStatusWatchers = Math.max(0, activeWalletStatusWatchers - 1);
+    if (sendWalletEvents) {
+      walletEventSenderCount = Math.max(0, walletEventSenderCount - 1);
+    }
+
+    if (activeWalletStatusWatchers === 0) {
+      unwatchWalletAccount?.();
+      unwatchWalletAccount = undefined;
+    }
+  };
+};
+
 const connectKitProps = {
   theme: "default" as any,
   mode: config?.mode,
@@ -114,19 +203,15 @@ export const Web3Provider = ({
   children: ReactNode;
   sendWalletEvents?: boolean;
 }) => {
+  useEffect(
+    () => registerWalletStatusWatcher(sendWalletEvents),
+    [sendWalletEvents],
+  );
+
   return (
     <WagmiProvider config={web3Config}>
       <QueryClientProvider client={queryClient}>
-        <ConnectKitProvider
-          {...connectKitProps}
-          onConnect={({ address }) => {
-            if (sendWalletEvents)
-              triggerWalletConnectEvent({ address: address as Address });
-          }}
-          onDisconnect={() => {
-            if (sendWalletEvents) triggerWalletDisconnectEvent();
-          }}
-        >
+        <ConnectKitProvider {...connectKitProps}>
           {children}
         </ConnectKitProvider>
       </QueryClientProvider>

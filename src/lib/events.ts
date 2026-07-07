@@ -1,5 +1,5 @@
 import { Log } from "viem";
-import { Address, Listing } from "./types";
+import { Address, Listing, WalletStatus } from "./types";
 
 export function triggerAuctionBidEvent(data: { sender: Address, chainId: number, contractAddress: Address, tokenId: number, listing?: Listing }) {
   const event = new CustomEvent('tl-auction-bid', {
@@ -31,6 +31,13 @@ export function triggerWalletConnectEvent(data: { address: Address }) {
 
 export function triggerWalletDisconnectEvent() {
   const event = new CustomEvent('tl-wallet-disconnect');
+  document.dispatchEvent(event);
+}
+
+export function triggerWalletStatusChangeEvent(data: WalletStatus) {
+  const event = new CustomEvent('tl-wallet-status-change', {
+    detail: data,
+  });
   document.dispatchEvent(event);
 }
 

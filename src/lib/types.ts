@@ -20,6 +20,25 @@ export interface TLConfig {
 
 export type Address = `0x${string}`;
 
+export type WalletStatusValue =
+  | "connected"
+  | "connecting"
+  | "reconnecting"
+  | "disconnected";
+
+export interface WalletStatus {
+  status: WalletStatusValue;
+  isConnected: boolean;
+  address?: Address;
+  chainId?: number;
+}
+
+declare global {
+  interface Window {
+    tlWallet?: WalletStatus;
+  }
+}
+
 export enum ListingType {
   NOT_CONFIGURED = 0,
   SCHEDULED_AUCTION = 1,

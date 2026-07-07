@@ -76,36 +76,132 @@ etc.). Use only the elements you need — you don't have to include all of them.
   <!-- Omit any of the components you don't need below -->
   <tl-connect-button variant="default"></tl-connect-button>
 
-  <tl-siwe-button site-name="My Site name" terms-url="https://my-site.com/terms"></tl-siwe-button>
+  <tl-siwe-button chain-id="1" site-name="My Site name" terms-url="https://my-site.com/terms"></tl-siwe-button>
 
-  <tl-auction chain-id="8453" contract-address="0x2b4b2d47c8db371b006e3df14245c12193a185dc" token-id="1"
+  <tl-auction chain-id="1" contract-address="0x2b4b2d47c8db371b006e3df14245c12193a185dc" token-id="1"
     auction-house-address="0x6f66b95a0c512f3497fb46660e0bc3b94b989f8d" refresh-interval="10000"></tl-auction>
 
-  <tl-mint-page-721 chain-id="8453" contract-address="0xb38bd444399cd76c3f91aa2455052834e3451911"
+  <tl-mint-page-721 chain-id="1" contract-address="0xb38bd444399cd76c3f91aa2455052834e3451911"
     mint-contract-address="0x384092784cfaa91efaa77870c04d958e20840242"
     allowlist-url="https://dv0xp0uwyoh8r.cloudfront.net/stacks/c8aeee8f-7d14-4403-a8b2-fe06f97a79cc/allowlist"
     slug="shape-study" refresh-interval="10000"></tl-mint-page-721>
 
-  <tl-mint-page-1155 chain-id="8453" contract-address="0xb38bd444399cd76c3f91aa2455052834e3451911" token-id="1"
+  <tl-mint-page-1155 chain-id="1" contract-address="0xb38bd444399cd76c3f91aa2455052834e3451911" token-id="1"
     mint-contract-address="0x32953d7ae37b05075b88c34e800ae80c1cb1b794"
     allowlist-url="https://dv0xp0uwyoh8r.cloudfront.net/stacks/c8aeee8f-7d14-4403-a8b2-fe06f97a79cc/allowlist"
     slug="shape-study" refresh-interval="10000"></tl-mint-page-1155>
 
-  <tl-snr-erc1155tl-raffle chain-id="8453" raffle-contract-address="0xE9D8123BF045158B2b7608Cc48A4562770246902"
+  <tl-snr-erc1155tl-raffle chain-id="1" raffle-contract-address="0xE9D8123BF045158B2b7608Cc48A4562770246902"
     refresh-interval="5000"></tl-snr-erc1155tl-raffle>
 
-  <tl-snr-erc1155tl chain-id="8453" contract-address="0x98d90d88632fEB8b6fF509c5bE4c598174Cd2A14"
+  <tl-snr-erc1155tl chain-id="1" contract-address="0x98d90d88632fEB8b6fF509c5bE4c598174Cd2A14"
     input-contract-address="0xa9e448617188458ff7e2e9ef31596494f7a8ac68" input-token-id="1"
     refresh-interval="5000"></tl-snr-erc1155tl>
 
-  <tl-snr-erc721tl chain-id="8453" contract-address="0x98d90d88632fEB8b6fF509c5bE4c598174Cd2A14"
+  <tl-snr-erc721tl chain-id="1" contract-address="0x98d90d88632fEB8b6fF509c5bE4c598174Cd2A14"
     input-contract-address="0xa9e448617188458ff7e2e9ef31596494f7a8ac68" input-token-id="1"
     refresh-interval="5000"></tl-snr-erc721tl>
 
-  <tl-snr-currency chain-id="8453" contract-address="0xe08B3174D495E04491f9Dd8Ae3d684564A95710C"
+  <tl-snr-currency chain-id="1" contract-address="0xe08B3174D495E04491f9Dd8Ae3d684564A95710C"
     refresh-interval="5000"></tl-snr-currency>
 </body>
 ```
+
+## Component Inputs
+
+Use kebab-case attributes in HTML. For example, the React prop `chainId` is the
+HTML attribute `chain-id`, and `contractAddress` is `contract-address`.
+
+Boolean attributes should be set explicitly, for example
+`view-on-transient="false"`. Number inputs are parsed from their attribute
+values.
+
+### `<tl-connect-button>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `variant` | string | No | `default` | Button style variant: `default`, `destructive`, `outline`, `secondary`, `ghost`, or `link`. |
+
+### `<tl-siwe-button>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chain-id` | number | Yes | - | Chain ID to use for the SIWE message and signature flow. |
+| `site-name` | string | Yes | - | Site name shown in the SIWE message. |
+| `terms-url` | string | Yes | - | Terms URL included in the SIWE message. |
+| `nonce-source` | string | No | block hash nonce | Set to `transient` to fetch a nonce from the Transient API. Otherwise the nonce is derived locally from the latest block and wallet address. |
+
+### `<tl-auction>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chain-id` | number | Yes | - | Chain ID where the auction contracts live. |
+| `contract-address` | address | Yes | - | NFT contract address. |
+| `token-id` | number | Yes | - | Token ID being auctioned. |
+| `auction-house-address` | address | Yes | - | Auction house contract address. |
+| `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
+| `view-on-transient` | boolean | No | `true` | Whether to show the "View on Transient" link. |
+
+### `<tl-mint-page-721>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chain-id` | number | Yes | - | Chain ID where the mint contracts live. |
+| `contract-address` | address | Yes | - | ERC-721 collection contract address. |
+| `mint-contract-address` | address | Yes | - | Mint contract address. |
+| `allowlist-url` | string | Yes | - | URL for allowlist data used during presale checks. |
+| `slug` | string | Yes | - | Transient collection or drop slug used for external links. |
+| `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
+| `view-on-transient` | boolean | No | `true` | Whether to show the "View on Transient" link. |
+
+### `<tl-mint-page-1155>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chain-id` | number | Yes | - | Chain ID where the mint contracts live. |
+| `contract-address` | address | Yes | - | ERC-1155 collection contract address. |
+| `token-id` | number | Yes | - | ERC-1155 token ID to mint. |
+| `mint-contract-address` | address | Yes | - | Mint contract address. |
+| `allowlist-url` | string | Yes | - | URL for allowlist data used during presale checks. |
+| `slug` | string | Yes | - | Transient collection or drop slug used for external links. |
+| `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
+| `view-on-transient` | boolean | No | `true` | Whether to show the "View on Transient" link. |
+
+### `<tl-snr-erc1155tl-raffle>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chain-id` | number | Yes | - | Chain ID where the raffle contract lives. |
+| `raffle-contract-address` | address | Yes | - | Send-and-receive raffle contract address. |
+| `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
+
+### `<tl-snr-erc1155tl>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chain-id` | number | Yes | - | Chain ID where the redemption contract lives. |
+| `contract-address` | address | Yes | - | Send-and-receive redemption contract address. |
+| `input-contract-address` | address | Yes | - | ERC-1155 token contract users send in. |
+| `input-token-id` | number | Yes | - | ERC-1155 token ID users send in. |
+| `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
+
+### `<tl-snr-erc721tl>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chain-id` | number | Yes | - | Chain ID where the redemption contract lives. |
+| `contract-address` | address | Yes | - | Send-and-receive redemption contract address. |
+| `input-contract-address` | address | Yes | - | ERC-721 token contract users send in. |
+| `input-token-id` | number | Yes | - | ERC-721 token ID users send in. |
+| `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
+
+### `<tl-snr-currency>`
+
+| Attribute | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `chain-id` | number | Yes | - | Chain ID where the redemption contract lives. |
+| `contract-address` | address | Yes | - | Send-and-receive currency redemption contract address. |
+| `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
 
 ## Lazy Loading
 
@@ -344,10 +440,62 @@ document.addEventListener("tl-mint-721", (event) => {
 });
 ```
 
+Wallet status is also exposed as a global snapshot for synchronous checks,
+including after page refresh/reconnect flows:
+
+```js
+window.tlWallet?.isConnected;
+window.tlWallet?.address;
+window.tlWallet?.chainId;
+window.tlWallet?.status;
+```
+
+`window.tlWallet` is updated from the shared Wagmi account state whenever an
+embed with Web3 support mounts and whenever the wallet status, address, or chain
+changes. It is a snapshot, so read it again when you need the latest value.
+
+The snapshot shape is:
+
+```ts
+type TLWalletStatus = {
+  status: "connected" | "connecting" | "reconnecting" | "disconnected";
+  isConnected: boolean;
+  address?: `0x${string}`;
+  chainId?: number;
+};
+```
+
+For refresh-safe integrations, read the current snapshot once and then listen
+for future changes:
+
+```js
+function handleWalletStatus(wallet) {
+  if (!wallet?.isConnected) {
+    console.log("No wallet connected");
+    return;
+  }
+
+  console.log("Connected wallet:", wallet.address);
+  console.log("Connected chain:", wallet.chainId);
+}
+
+handleWalletStatus(window.tlWallet);
+
+document.addEventListener("tl-wallet-status-change", (event) => {
+  handleWalletStatus(event.detail);
+});
+```
+
+The legacy `tl-wallet-connect` and `tl-wallet-disconnect` events are still
+emitted for compatibility. Prefer `window.tlWallet` plus
+`tl-wallet-status-change` when your page needs to know the current wallet state
+after a refresh, reconnect, account switch, or chain switch.
+
 | Event | Fired when | `event.detail` contains |
 | --- | --- | --- |
 | `tl-wallet-connect` | A wallet connects | `address` |
 | `tl-wallet-disconnect` | A wallet disconnects | _(none)_ |
+| `tl-wallet-status-change` | Wallet status, address, or chain changes | `status, isConnected, address?, chainId?` |
 | `tl-auction-bid` | A bid is placed | `sender, chainId, contractAddress, tokenId, listing?` |
 | `tl-buy-now` | An item is bought now | `sender, chainId, contractAddress, tokenId, listing?` |
 | `tl-auction-settle` | An auction is settled | `sender, chainId, contractAddress, tokenId, listing?` |
