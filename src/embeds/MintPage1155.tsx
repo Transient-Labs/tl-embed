@@ -10,8 +10,10 @@ import {
 import { AllowlistInfo, Stack, StackPhase } from "@/lib/types";
 import {
   abbreviateAddress,
-  chainIdToName,
+  marketplaceName,
+  mintPageViewUrl,
   mintPhaseToText,
+  nftViewUrl,
   toastError,
   uriToUrl,
 } from "@/lib/utils";
@@ -570,9 +572,12 @@ const MintPage1155Component = ({
                           {token.title}
                         </Caption>
                         <a
-                          href={`https://opensea.io/item/${chainIdToName(
-                            chainId
-                          )}/${contractAddress}/${token.tokenId}`}
+                          href={nftViewUrl({
+                            chainId,
+                            contractAddress,
+                            tokenId: token.tokenId,
+                            openSeaRoute: "item",
+                          })}
                           target="_blank"
                         >
                           <Caption className="hover:underline underline-offset-2 flex gap-x-1 items-center tl-mint-success-view-on-opensea-text">
@@ -610,21 +615,16 @@ const MintPage1155Component = ({
       {/* View on transient/opensea */}
       <Caption className="w-fit mt-2 hover:underline underline-offset-2 tl-mint-view-on-transient-text">
         <a
-          href={
-            viewOnTransient
-              ? slug
-                ? `https://transient.xyz/mint/${slug}`
-                : `https://transient.xyz/nfts/${chainIdToName(
-                    chainId
-                  )}/${contractAddress}`
-              : `https://opensea.io/assets/${chainIdToName(
-                  chainId
-                )}/${contractAddress}`
-          }
+          href={mintPageViewUrl({
+            chainId,
+            contractAddress,
+            slug,
+            viewOnTransient,
+          })}
           target="_blank"
           className="flex gap-x-1 items-center"
         >
-          View on {viewOnTransient ? "Transient" : "OpenSea"}
+          View on {marketplaceName(viewOnTransient)}
           <SquareArrowUpRightIcon className="size-3" />
         </a>
       </Caption>

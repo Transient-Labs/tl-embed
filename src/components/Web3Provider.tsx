@@ -11,7 +11,7 @@ import {
 } from "wagmi/chains";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConnectKitProvider, getDefaultConfig } from "connectkit";
-import { config } from "@/lib/constants";
+import { config, isTestnetMode } from "@/lib/constants";
 import { ReactNode, useEffect } from "react";
 import { getAccount, watchAccount } from "wagmi/actions";
 import {
@@ -24,7 +24,7 @@ import { Address, WalletStatus } from "@/lib/types";
 export const web3Config = createConfig(
   getDefaultConfig({
     // Your dApps chains
-    chains: config?.testnet
+    chains: isTestnetMode
       ? [sepolia, shapeSepolia, baseSepolia, arbitrumSepolia]
       : [mainnet, shape, base, arbitrum],
     transports: {
@@ -124,7 +124,9 @@ const registerWalletStatusWatcher = (sendWalletEvents?: boolean) => {
   const hadWalletEventSenders = walletEventSenderCount > 0;
   if (sendWalletEvents) walletEventSenderCount += 1;
 
-  const changed = setWalletStatus(walletStatusFromAccount(getAccount(web3Config)));
+  const changed = setWalletStatus(
+    walletStatusFromAccount(getAccount(web3Config)),
+  );
 
   if (
     sendWalletEvents &&
@@ -172,7 +174,6 @@ const connectKitProps = {
     "--ck-tertiary-button-hover-border-radius": "var(--radius)",
   },
   options: {
-    enforceSupportedChains: true,
     disclaimer: (
       <>
         By connecting your wallet you agree to the{" "}
@@ -211,9 +212,7 @@ export const Web3Provider = ({
   return (
     <WagmiProvider config={web3Config}>
       <QueryClientProvider client={queryClient}>
-        <ConnectKitProvider {...connectKitProps}>
-          {children}
-        </ConnectKitProvider>
+        <ConnectKitProvider {...connectKitProps}>{children}</ConnectKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );

@@ -23,7 +23,7 @@ import Counter from "@/components/Counter";
 import {
   abbreviateAddress,
   chainIdToBlockExplorer,
-  chainIdToName,
+  nftViewUrl,
   toastError,
 } from "@/lib/utils";
 
@@ -283,9 +283,11 @@ const SendAndReceiveCurrencyComponent = ({
         <Caption>
           {redemptionData.inputTokenAmount.toString()}{" "}
           <a
-            href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
-              redemptionData.inputContractAddress
-            }/${redemptionData.inputTokenId}`}
+            href={nftViewUrl({
+              chainId,
+              contractAddress: redemptionData.inputContractAddress,
+              tokenId: redemptionData.inputTokenId,
+            })}
             target="_blank"
             rel="noreferrer noopener"
             className="underline underline-offset-2 tl-snr-link"

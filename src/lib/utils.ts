@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { StackPhase } from "./types";
-import { knownPhrases } from "./constants";
+import { isTestnetMode, knownPhrases } from "./constants";
 import { toast } from "sonner";
 
 export function cn(...inputs: ClassValue[]) {
@@ -61,6 +61,92 @@ export function chainIdToBlockExplorer(chainId: number): string {
     default:
       return "";
   }
+}
+
+export function getTransientOrigin(): string {
+  return isTestnetMode ? "https://dev.transient.xyz" : "https://transient.xyz";
+}
+
+export function transientMintUrl(slug: string): string {
+  return `${getTransientOrigin()}/mint/${slug}`;
+}
+
+export function transientNftUrl(
+  chainId: number,
+  contractAddress: string,
+  tokenId?: string | number | bigint,
+): string {
+  const collectionUrl = `${getTransientOrigin()}/nfts/${chainIdToName(
+    chainId,
+  )}/${contractAddress}`;
+
+  return tokenId === undefined ? collectionUrl : `${collectionUrl}/${tokenId}`;
+}
+
+export function openSeaAssetUrl(
+  chainId: number,
+  contractAddress: string,
+  tokenId?: string | number | bigint,
+): string {
+  const collectionUrl = `https://opensea.io/assets/${chainIdToName(
+    chainId,
+  )}/${contractAddress}`;
+
+  return tokenId === undefined ? collectionUrl : `${collectionUrl}/${tokenId}`;
+}
+
+export function openSeaItemUrl(
+  chainId: number,
+  contractAddress: string,
+  tokenId: string | number | bigint,
+): string {
+  return `https://opensea.io/item/${chainIdToName(
+    chainId,
+  )}/${contractAddress}/${tokenId}`;
+}
+
+export function nftViewUrl({
+  chainId,
+  contractAddress,
+  tokenId,
+  viewOnTransient = false,
+  openSeaRoute = "assets",
+}: {
+  chainId: number;
+  contractAddress: string;
+  tokenId?: string | number | bigint;
+  viewOnTransient?: boolean;
+  openSeaRoute?: "assets" | "item";
+}): string {
+  if (isTestnetMode || viewOnTransient) {
+    return transientNftUrl(chainId, contractAddress, tokenId);
+  }
+
+  return openSeaRoute === "item" && tokenId !== undefined
+    ? openSeaItemUrl(chainId, contractAddress, tokenId)
+    : openSeaAssetUrl(chainId, contractAddress, tokenId);
+}
+
+export function marketplaceName(viewOnTransient = false): "Transient" | "OpenSea" {
+  return isTestnetMode || viewOnTransient ? "Transient" : "OpenSea";
+}
+
+export function mintPageViewUrl({
+  chainId,
+  contractAddress,
+  slug,
+  viewOnTransient = false,
+}: {
+  chainId: number;
+  contractAddress: string;
+  slug?: string;
+  viewOnTransient?: boolean;
+}): string {
+  if ((isTestnetMode || viewOnTransient) && slug) {
+    return transientMintUrl(slug);
+  }
+
+  return nftViewUrl({ chainId, contractAddress, viewOnTransient });
 }
 
 export function mintPhaseToText(phase: StackPhase): string {

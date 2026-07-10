@@ -35,6 +35,7 @@ export interface WalletStatus {
 
 declare global {
   interface Window {
+    tlConfig?: TLConfig;
     tlWallet?: WalletStatus;
   }
 }

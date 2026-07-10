@@ -1,7 +1,7 @@
 import { TLConfig } from "./types";
 
-// @ts-ignore
 export const config: TLConfig | undefined = window.tlConfig;
+export const isTestnetMode = config?.testnet ?? false;
 
 export const knownPhrases = [
   {

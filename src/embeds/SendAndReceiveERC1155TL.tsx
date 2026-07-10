@@ -21,7 +21,7 @@ import { triggerSNRERC1155TLRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
 import Counter from "@/components/Counter";
-import { chainIdToName, toastError } from "@/lib/utils";
+import { nftViewUrl, toastError } from "@/lib/utils";
 import { CountdownTimer } from "@/components/Countdown";
 
 const SendAndReceiveERC1155TLComponent = ({
@@ -240,9 +240,11 @@ const SendAndReceiveERC1155TLComponent = ({
               Redemption Info
             </Paragraph>
             <a
-              href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
-                redemptionData.outputContractAddress
-              }/${redemptionData.outputTokenId}`}
+              href={nftViewUrl({
+                chainId,
+                contractAddress: redemptionData.outputContractAddress,
+                tokenId: redemptionData.outputTokenId,
+              })}
               target="_blank"
               rel="noreferrer noopener"
               className="underline underline-offset-2 tl-snr-link"
@@ -271,9 +273,11 @@ const SendAndReceiveERC1155TLComponent = ({
           <Caption>
             {redemptionData.inputTokenAmount.toString()}{" "}
             <a
-              href={`https://opensea.io/assets/${chainIdToName(
+              href={nftViewUrl({
                 chainId,
-              )}/${inputContractAddress}/${inputTokenId}`}
+                contractAddress: inputContractAddress,
+                tokenId: inputTokenId,
+              })}
               target="_blank"
               rel="noreferrer noopener"
               className="underline underline-offset-2 tl-snr-link"

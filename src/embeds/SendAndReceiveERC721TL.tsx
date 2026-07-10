@@ -22,7 +22,7 @@ import { triggerSNRERC721TLRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
 import Counter from "@/components/Counter";
-import { chainIdToName, toastError, uriToUrl } from "@/lib/utils";
+import { nftViewUrl, toastError, uriToUrl } from "@/lib/utils";
 import { CountdownTimer } from "@/components/Countdown";
 import {
   Dialog,
@@ -299,9 +299,10 @@ const SendAndReceiveERC721TLComponent = ({
               Redemption Info
             </Paragraph>
             <a
-              href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
-                redemptionData.outputContractAddress
-              }`}
+              href={nftViewUrl({
+                chainId,
+                contractAddress: redemptionData.outputContractAddress,
+              })}
               target="_blank"
               rel="noreferrer noopener"
               className="underline underline-offset-2 tl-snr-link"
@@ -330,9 +331,11 @@ const SendAndReceiveERC721TLComponent = ({
           <Caption>
             {redemptionData.inputTokenAmount.toString()}{" "}
             <a
-              href={`https://opensea.io/assets/${chainIdToName(
+              href={nftViewUrl({
                 chainId,
-              )}/${inputContractAddress}/${inputTokenId}`}
+                contractAddress: inputContractAddress,
+                tokenId: inputTokenId,
+              })}
               target="_blank"
               rel="noreferrer noopener"
               className="underline underline-offset-2 tl-snr-link"
@@ -433,11 +436,13 @@ const SendAndReceiveERC721TLComponent = ({
                           {token.title}
                         </Caption>
                         <a
-                          href={`https://opensea.io/item/${chainIdToName(
+                          href={nftViewUrl({
                             chainId,
-                          )}/${redemptionData.outputContractAddress}/${
-                            token.tokenId
-                          }`}
+                            contractAddress:
+                              redemptionData.outputContractAddress,
+                            tokenId: token.tokenId,
+                            openSeaRoute: "item",
+                          })}
                           target="_blank"
                         >
                           <Caption className="hover:underline underline-offset-2 flex gap-x-1 items-center tl-snr-success-view-on-opensea-text">

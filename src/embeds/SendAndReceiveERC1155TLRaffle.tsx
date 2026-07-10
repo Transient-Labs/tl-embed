@@ -24,7 +24,7 @@ import {
 } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
-import { chainIdToName, toastError } from "@/lib/utils";
+import { nftViewUrl, toastError } from "@/lib/utils";
 
 const SendAndReceiveERC1155TLRaffleComponent = ({
   chainId,
@@ -310,9 +310,11 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
               Raffle Info
             </Paragraph>
             <a
-              href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
-                raffleData.raffle.outputContractAddress
-              }/${raffleData.raffle.outputTokenId}`}
+              href={nftViewUrl({
+                chainId,
+                contractAddress: raffleData.raffle.outputContractAddress,
+                tokenId: raffleData.raffle.outputTokenId,
+              })}
               target="_blank"
               rel="noreferrer noopener"
               className="underline underline-offset-2 tl-snr-link"
@@ -341,9 +343,11 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
           <Caption>
             {raffleData.raffle.inputTokenAmount.toString()}{" "}
             <a
-              href={`https://opensea.io/assets/${chainIdToName(chainId)}/${
-                raffleData.raffle.inputContractAddress
-              }/${raffleData.raffle.inputTokenId}`}
+              href={nftViewUrl({
+                chainId,
+                contractAddress: raffleData.raffle.inputContractAddress,
+                tokenId: raffleData.raffle.inputTokenId,
+              })}
               target="_blank"
               rel="noreferrer noopener"
               className="underline underline-offset-2 tl-snr-link"
@@ -416,11 +420,12 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
                   <Caption className="text-destructive tl-snr-redemption-disabled-text">
                     You do not own enough{" "}
                     <a
-                      href={`https://opensea.io/assets/${chainIdToName(
-                        chainId
-                      )}/${raffleData.raffle.inputContractAddress}/${
-                        raffleData.raffle.inputTokenId
-                      }`}
+                      href={nftViewUrl({
+                        chainId,
+                        contractAddress:
+                          raffleData.raffle.inputContractAddress,
+                        tokenId: raffleData.raffle.inputTokenId,
+                      })}
                       target="_blank"
                       rel="noreferrer noopener"
                       className="underline underline-offset-2 tl-snr-link"

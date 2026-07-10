@@ -24,7 +24,7 @@ import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
 import { useModal } from "connectkit";
 import { Component } from "@/components/Component";
-import { chainIdToName, toastError } from "@/lib/utils";
+import { marketplaceName, nftViewUrl, toastError } from "@/lib/utils";
 import { SquareArrowOutUpRightIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -626,14 +626,17 @@ const AuctionComponent = ({
           )}
         <div className="w-full flex justify-between tl-auction-bottom-text-section">
           <a
-            href={`https://${
-              viewOnTransient ? "transient.xyz/nfts" : "opensea.io/assets"
-            }/${chainIdToName(chainId)}/${contractAddress}/${tokenId}`}
+            href={nftViewUrl({
+              chainId,
+              contractAddress,
+              tokenId,
+              viewOnTransient,
+            })}
             target="_blank"
             rel="noreferrer noopener"
           >
             <Caption className="hover:underline underline-offset-2 flex gap-x-1 items-center tl-auction-view-on-transient-text">
-              View on {viewOnTransient ? "Transient" : "OpenSea"}
+              View on {marketplaceName(viewOnTransient)}
               <SquareArrowOutUpRightIcon className="size-3" />
             </Caption>
           </a>
