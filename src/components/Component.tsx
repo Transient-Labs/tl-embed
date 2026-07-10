@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Web3Provider } from "./Web3Provider";
+import { RpcViewportContext } from "./RpcViewport";
 import { config } from "@/lib/constants";
 import { Toaster } from "./ui/sonner";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,8 @@ export const Component = ({
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const [renderToaster, setRenderToaster] = useState(false);
-  const [hasEnteredView, setHasEnteredView] = useState(!lazyMount);
+  const [hasEverEnteredView, setHasEverEnteredView] = useState(!lazyMount);
+  const [isNearViewport, setIsNearViewport] = useState(!lazyMount);
 
   useEffect(() => {
     // dark/light mode
@@ -39,19 +41,18 @@ export const Component = ({
   }, []);
 
   useEffect(() => {
-    if (!lazyMount || hasEnteredView) return;
-
     const root = rootRef.current;
     if (!root || !("IntersectionObserver" in window)) {
-      setHasEnteredView(true);
+      setHasEverEnteredView(true);
+      setIsNearViewport(true);
       return;
     }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
+        setIsNearViewport(entry.isIntersecting);
         if (entry.isIntersecting) {
-          setHasEnteredView(true);
-          observer.disconnect();
+          setHasEverEnteredView(true);
         }
       },
       { rootMargin: lazyRootMargin, threshold: 0.01 },
@@ -60,14 +61,16 @@ export const Component = ({
     observer.observe(root);
 
     return () => observer.disconnect();
-  }, [hasEnteredView, lazyMount, lazyRootMargin]);
+  }, [lazyRootMargin]);
 
   return (
     <div ref={rootRef} className={`${config?.mode || "light"} w-full tl-root`}>
-      {hasEnteredView ? (
-        <Web3Provider sendWalletEvents={sendWalletEvents}>
-          {children}
-        </Web3Provider>
+      {hasEverEnteredView ? (
+        <RpcViewportContext.Provider value={isNearViewport}>
+          <Web3Provider sendWalletEvents={sendWalletEvents}>
+            {children}
+          </Web3Provider>
+        </RpcViewportContext.Provider>
       ) : (
         <div
           aria-hidden="true"

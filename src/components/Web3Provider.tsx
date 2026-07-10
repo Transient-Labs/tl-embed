@@ -9,7 +9,7 @@ import {
   arbitrumSepolia,
   shapeSepolia,
 } from "wagmi/chains";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { ConnectKitProvider, getDefaultConfig } from "connectkit";
 import { config, isTestnetMode } from "@/lib/constants";
 import { ReactNode, useEffect } from "react";
@@ -20,6 +20,7 @@ import {
   triggerWalletStatusChangeEvent,
 } from "@/lib/events";
 import { Address, WalletStatus } from "@/lib/types";
+import { queryClient } from "@/lib/queryClient";
 
 export const web3Config = createConfig(
   getDefaultConfig({
@@ -67,8 +68,6 @@ export const web3Config = createConfig(
     enableAaveAccount: false,
   }),
 );
-
-const queryClient = new QueryClient();
 
 let activeWalletStatusWatchers = 0;
 let walletEventSenderCount = 0;

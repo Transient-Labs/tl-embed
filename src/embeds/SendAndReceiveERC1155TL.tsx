@@ -23,6 +23,8 @@ import { TransactingDialog } from "@/components/TransactingDialog";
 import Counter from "@/components/Counter";
 import { nftViewUrl, toastError } from "@/lib/utils";
 import { CountdownTimer } from "@/components/Countdown";
+import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
+import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
 
 const SendAndReceiveERC1155TLComponent = ({
   chainId,
@@ -40,17 +42,18 @@ const SendAndReceiveERC1155TLComponent = ({
   const maxRedemptionsPerTransaction = 50;
   const { address, chainId: currentChainId } = useAccount();
   const { setOpen: openCkModal } = useModal();
-  const [redemptionState, setRedemptionState] = useState<
-    "NA" | "NOT OPEN" | "OPEN" | "ENDED"
-  >("NA");
-  const [countdownTimestamp, setCountdownTimestamp] = useState<number | null>(
-    null,
-  );
   const [numRedemptions, setNumRedemptions] = useState(1);
   const [transacting, setTransacting] = useState(false);
 
+  const redemptionQueryKey = rpcQueryKeys.redemption(
+    "erc1155tl",
+    chainId,
+    contractAddress,
+    inputContractAddress,
+    inputTokenId,
+  );
   const { data: redemptionData, refetch: refetchRedemptionData } = useQuery({
-    queryKey: [chainId, contractAddress, "snr-currency"],
+    queryKey: redemptionQueryKey,
     queryFn: async () => {
       const r = await readContracts(web3Config, {
         contracts: [
@@ -74,29 +77,8 @@ const SendAndReceiveERC1155TLComponent = ({
         ],
       });
 
-      // set states
       if (r[0].error || r[1].error) {
-        setRedemptionState("NA");
         return null;
-      }
-
-      const now = dayjs().unix();
-      const openAt = Number(r[0].result.openAt);
-      const duration = Number(r[0].result.duration);
-      const maxRedemptions = Number(r[0].result.maxRedemptions);
-      const numRedeemed = Number(r[0].result.numRedeemed);
-      const closed = Number(r[0].result.closed);
-      if (closed || numRedeemed === maxRedemptions || now > openAt + duration) {
-        setRedemptionState("ENDED");
-        setCountdownTimestamp(null);
-      } else if (now < openAt) {
-        setRedemptionState("NOT OPEN");
-        setCountdownTimestamp(openAt - now > 30 * 24 * 3600 ? null : openAt);
-      } else {
-        setRedemptionState("OPEN");
-        setCountdownTimestamp(
-          openAt + duration - now > 30 * 24 * 3600 ? null : openAt + duration,
-        );
       }
 
       return {
@@ -104,20 +86,47 @@ const SendAndReceiveERC1155TLComponent = ({
         inputTokenAmount: r[1].result,
       };
     },
-    refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
-    refetchOnWindowFocus: true,
   });
+  useSharedRpcPolling(redemptionQueryKey, refreshInterval);
 
+  const { redemptionState, countdownTimestamp } = useMemo(() => {
+    if (!redemptionData) {
+      return { redemptionState: "NA" as const, countdownTimestamp: null };
+    }
+    const now = dayjs().unix();
+    const openAt = Number(redemptionData.openAt);
+    const duration = Number(redemptionData.duration);
+    const maxRedemptions = Number(redemptionData.maxRedemptions);
+    const numRedeemed = Number(redemptionData.numRedeemed);
+    if (
+      redemptionData.closed ||
+      numRedeemed === maxRedemptions ||
+      now > openAt + duration
+    ) {
+      return { redemptionState: "ENDED" as const, countdownTimestamp: null };
+    }
+    if (now < openAt) {
+      return {
+        redemptionState: "NOT OPEN" as const,
+        countdownTimestamp: openAt - now > 30 * 24 * 3600 ? null : openAt,
+      };
+    }
+    return {
+      redemptionState: "OPEN" as const,
+      countdownTimestamp:
+        openAt + duration - now > 30 * 24 * 3600 ? null : openAt + duration,
+    };
+  }, [redemptionData]);
+
+  const inputBalanceQueryKey = rpcQueryKeys.inputBalance(
+    chainId,
+    inputContractAddress,
+    inputTokenId,
+    address,
+  );
   const { data: inputTokenBalance, refetch: refetchInputTokenBalance } =
     useQuery({
-      queryKey: [
-        inputContractAddress,
-        inputTokenId,
-        chainId,
-        contractAddress,
-        address,
-        "input-token-balance",
-      ],
+      queryKey: inputBalanceQueryKey,
       queryFn: async () => {
         if (!redemptionData) return undefined;
         const balance = await readContract(web3Config, {
@@ -132,9 +141,13 @@ const SendAndReceiveERC1155TLComponent = ({
 
         return balance;
       },
-      refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
       enabled: !!address && !!redemptionData,
     });
+  useSharedRpcPolling(
+    inputBalanceQueryKey,
+    refreshInterval,
+    !!address && !!redemptionData,
+  );
 
   const refetchAll = () => {
     refetchRedemptionData();

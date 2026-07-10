@@ -92,7 +92,7 @@ const WebSNRCurrency = r2wc(SendAndReceiveCurrency, {
   props: {
     chainId: "number",
     contractAddress: "string",
-    refreshInterval: "string",
+    refreshInterval: "number",
   },
 });
 

@@ -1,11 +1,13 @@
 import { web3Config } from "@/components/Web3Provider";
 import { Address, ListingType, RpcUrls } from "@/lib/types";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  decodeEventLog,
+  encodeAbiParameters,
+  encodeEventTopics,
   formatEther,
   parseAbi,
-  parseAbiItem,
   parseEther,
   zeroAddress,
 } from "viem";
@@ -43,6 +45,25 @@ import {
 } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
+import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
+import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
+
+const auctionHistoryAbi = parseAbi([
+  "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
+  "event ListingConfigured(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
+  "event ListingCanceled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
+  "event AuctionBid(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
+  "event AuctionSettled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
+  "event BuyNowFulfilled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, address recipient, Listing listing)",
+]);
+
+const auctionHistoryType = {
+  ListingConfigured: "list",
+  ListingCanceled: "cancel",
+  AuctionBid: "bid",
+  AuctionSettled: "settle",
+  BuyNowFulfilled: "buyNow",
+} as const;
 
 const AuctionComponent = ({
   chainId,
@@ -85,17 +106,8 @@ const AuctionComponent = ({
     !!chainRpcUrlKey && !!config?.rpcUrls?.[chainRpcUrlKey];
   const { address, chainId: currentChainId } = useAccount();
   const { setOpen: openCkModal } = useModal();
-  const [saleState, setSaleState] = useState<
-    "NA" | "UPCOMING" | "LIVE" | "ENDED"
-  >("NA");
-  const [priceLabel, setPriceLabel] = useState("");
-  const [priceToShow, setPriceToShow] = useState("");
-  const [countdownTimestamp, setCountdownTimestamp] = useState<number | null>(
-    null,
-  );
   const [open, setOpen] = useState(false);
-  const [bid, setBid] = useState<bigint | null>(null);
-  const [minBid, setMinBid] = useState<bigint | null>(null);
+  const [bidInput, setBidInput] = useState("");
   const [transacting, setTransacting] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -107,14 +119,14 @@ const AuctionComponent = ({
     return `${hours} hour`;
   };
 
+  const listingQueryKey = rpcQueryKeys.auction.listing(
+    chainId,
+    contractAddress,
+    tokenId,
+    auctionHouseAddress,
+  );
   const { data: listing, refetch: refetchListing } = useQuery({
-    queryKey: [
-      chainId,
-      contractAddress,
-      tokenId,
-      auctionHouseAddress,
-      "auction-lookup",
-    ],
+    queryKey: listingQueryKey,
     queryFn: async () => {
       const r = await readContract(web3Config, {
         address: auctionHouseAddress as Address,
@@ -131,183 +143,134 @@ const AuctionComponent = ({
         startTime: Number(r.startTime),
         openTime: Number(r.openTime),
         duration: Number(r.duration),
-        type_: r.type_ as ListingType, // eslint-disable-line no-underscore-dangle
+        type_: r.type_ as ListingType,
       };
-
-      // set states
-      if (l.seller === zeroAddress) {
-        setSaleState("NA");
-        setPriceLabel("");
-        setCountdownTimestamp(null);
-        setPriceToShow("");
-      } else {
-        const now = dayjs().unix();
-        if (now < l.openTime) {
-          setSaleState("UPCOMING");
-          setCountdownTimestamp(l.openTime);
-          if (l.type_ === ListingType.BUY_NOW) {
-            setPriceLabel("Price");
-            setPriceToShow(formatEther(l.buyNowPrice));
-          } else {
-            setPriceLabel("Reserve Price");
-            setPriceToShow(formatEther(l.reservePrice));
-          }
-        } else if (l.startTime && now > l.startTime + l.duration) {
-          setSaleState("ENDED");
-          setPriceLabel("Winning Bid");
-          setCountdownTimestamp(null);
-          setPriceToShow(formatEther(l.highestBid));
-        } else {
-          setSaleState("LIVE");
-          // set price label
-          if (l.highestBidder !== zeroAddress) {
-            setPriceLabel("Current Bid");
-            setPriceToShow(formatEther(l.highestBid));
-          } else {
-            if (l.type_ === ListingType.BUY_NOW) {
-              setPriceLabel("Price");
-              setPriceToShow(formatEther(l.buyNowPrice));
-            } else {
-              setPriceLabel("Reserve Price");
-              setPriceToShow(formatEther(l.reservePrice));
-            }
-          }
-          // set countdown timestamp
-          if (l.startTime) {
-            setCountdownTimestamp(l.startTime + l.duration);
-          }
-        }
-      }
 
       return l;
     },
-    refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
-    refetchOnWindowFocus: true,
   });
+  const hasNoListing = !!listing && listing.seller === zeroAddress;
+  useSharedRpcPolling(listingQueryKey, refreshInterval, !hasNoListing);
+
+  const { saleState, priceLabel, priceToShow, countdownTimestamp } = useMemo(() => {
+    if (!listing || listing.seller === zeroAddress) {
+      return {
+        saleState: "NA" as const,
+        priceLabel: "",
+        priceToShow: "",
+        countdownTimestamp: null,
+      };
+    }
+    const now = dayjs().unix();
+    if (now < listing.openTime) {
+      const isBuyNow = listing.type_ === ListingType.BUY_NOW;
+      return {
+        saleState: "UPCOMING" as const,
+        priceLabel: isBuyNow ? "Price" : "Reserve Price",
+        priceToShow: formatEther(
+          isBuyNow ? listing.buyNowPrice : listing.reservePrice,
+        ),
+        countdownTimestamp: listing.openTime,
+      };
+    }
+    if (listing.startTime && now > listing.startTime + listing.duration) {
+      return {
+        saleState: "ENDED" as const,
+        priceLabel: "Winning Bid",
+        priceToShow: formatEther(listing.highestBid),
+        countdownTimestamp: null,
+      };
+    }
+    const hasBid = listing.highestBidder !== zeroAddress;
+    const isBuyNow = listing.type_ === ListingType.BUY_NOW;
+    return {
+      saleState: "LIVE" as const,
+      priceLabel: hasBid ? "Current Bid" : isBuyNow ? "Price" : "Reserve Price",
+      priceToShow: formatEther(
+        hasBid
+          ? listing.highestBid
+          : isBuyNow
+            ? listing.buyNowPrice
+            : listing.reservePrice,
+      ),
+      countdownTimestamp: listing.startTime
+        ? listing.startTime + listing.duration
+        : null,
+    };
+  }, [listing]);
 
   const {
     data: logs,
     error: logsError,
     isFetching: logsLoading,
+    refetch: refetchHistory,
   } = useQuery({
-    queryKey: [
+    queryKey: rpcQueryKeys.auction.history(
       chainId,
       contractAddress,
       tokenId,
       auctionHouseAddress,
-      "auction-history",
-    ],
+    ),
     queryFn: async () => {
       const client = getPublicClient(web3Config, { chainId });
       if (!client) return [];
 
-      const listLogs = await client.getLogs({
-        address: auctionHouseAddress as Address,
-        event: parseAbiItem([
-          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
-          "event ListingConfigured(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
-        ]),
-        args: {
-          nftAddress: contractAddress as Address,
-          tokenId: BigInt(tokenId),
-        },
-        fromBlock: "earliest",
-        toBlock: "latest",
-      });
-
-      const listCanceledLogs = await client.getLogs({
-        address: auctionHouseAddress as Address,
-        event: parseAbiItem([
-          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
-          "event ListingCanceled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
-        ]),
-        args: {
-          nftAddress: contractAddress as Address,
-          tokenId: BigInt(tokenId),
-        },
-        fromBlock: "earliest",
-        toBlock: "latest",
-      });
-
-      const bidLogs = await client.getLogs({
-        address: auctionHouseAddress as Address,
-        event: parseAbiItem([
-          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
-          "event AuctionBid(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
-        ]),
-        args: {
-          nftAddress: contractAddress as Address,
-          tokenId: BigInt(tokenId),
-        },
-        fromBlock: "earliest",
-        toBlock: "latest",
-      });
-
-      const auctionSettleLogs = await client.getLogs({
-        address: auctionHouseAddress as Address,
-        event: parseAbiItem([
-          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
-          "event AuctionSettled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, Listing listing)",
-        ]),
-        args: {
-          nftAddress: contractAddress as Address,
-          tokenId: BigInt(tokenId),
-        },
-        fromBlock: "earliest",
-        toBlock: "latest",
-      });
-
-      const buyNowLogs = await client.getLogs({
-        address: auctionHouseAddress as Address,
-        event: parseAbiItem([
-          "struct Listing { uint8 type_; bool zeroProtocolFee; address seller; address payoutReceiver; address currencyAddress; uint256 openTime; uint256 reservePrice; uint256 buyNowPrice; uint256 startTime; uint256 duration; address recipient; address highestBidder; uint256 highestBid; uint256 id; }",
-          "event BuyNowFulfilled(address indexed sender, address indexed nftAddress, uint256 indexed tokenId, address recipient, Listing listing)",
-        ]),
-        args: {
-          nftAddress: contractAddress as Address,
-          tokenId: BigInt(tokenId),
-        },
-        fromBlock: "earliest",
-        toBlock: "latest",
-      });
-
-      const logs: {
-        type: string;
-        data: any;
-      }[] = [];
-
-      logs.push(...listLogs.map((log) => ({ type: "list", data: log })));
-      logs.push(
-        ...listCanceledLogs.map((log) => ({
-          type: "cancel",
-          data: log,
-        })),
+      const events = auctionHistoryAbi.filter((item) => item.type === "event");
+      const eventSelectors = events.map(
+        (event) =>
+          encodeEventTopics({ abi: [event], eventName: event.name })[0],
       );
-      logs.push(...bidLogs.map((log) => ({ type: "bid", data: log })));
-      logs.push(
-        ...auctionSettleLogs.map((log) => ({
-          type: "settle",
-          data: log,
-        })),
+      const nftAddressTopic = encodeAbiParameters(
+        [{ type: "address" }],
+        [contractAddress as Address],
       );
-      logs.push(...buyNowLogs.map((log) => ({ type: "buyNow", data: log })));
+      const tokenIdTopic = encodeAbiParameters(
+        [{ type: "uint256" }],
+        [BigInt(tokenId)],
+      );
+      const rawLogs = await client.request({
+        method: "eth_getLogs",
+        params: [
+          {
+            address: auctionHouseAddress as Address,
+            topics: [eventSelectors, null, nftAddressTopic, tokenIdTopic],
+            fromBlock: "earliest",
+            toBlock: "latest",
+          },
+        ],
+      });
+
+      const logs = rawLogs.map((log) => {
+        const decoded = decodeEventLog({
+          abi: auctionHistoryAbi,
+          data: log.data,
+          topics: log.topics,
+        });
+        return {
+          type: auctionHistoryType[decoded.eventName],
+          data: {
+            ...log,
+            blockNumber: BigInt(log.blockNumber ?? 0),
+            args: decoded.args,
+          },
+        };
+      });
 
       logs.sort((a, b) => Number(b.data.blockNumber - a.data.blockNumber));
 
       return logs;
     },
-    enabled: historyOpen && hasAuctionHistoryRpc,
+    enabled: hasAuctionHistoryRpc && (historyOpen || hasNoListing),
     staleTime: 60_000,
   });
 
-  const { data: tokenOwner } = useQuery({
-    queryKey: [
-      chainId,
-      contractAddress,
-      tokenId,
-      auctionHouseAddress,
-      "token-owner",
-    ],
+  const ownerQueryKey = rpcQueryKeys.auction.owner(
+    chainId,
+    contractAddress,
+    tokenId,
+  );
+  const { data: tokenOwner, refetch: refetchTokenOwner } = useQuery({
+    queryKey: ownerQueryKey,
     queryFn: async () => {
       return readContract(web3Config, {
         address: contractAddress as Address,
@@ -319,12 +282,76 @@ const AuctionComponent = ({
         chainId,
       });
     },
-    refetchInterval: 10_000,
+    staleTime: Infinity,
   });
 
-  const refetchAll = () => {
-    refetchListing();
-  };
+  const previousOwnershipSignal = useRef<string | undefined>(undefined);
+  const ownershipSignal = listing
+    ? `${chainId}:${contractAddress.toLowerCase()}:${tokenId}:${listing.seller}:${listing.id}`
+    : undefined;
+  useEffect(() => {
+    if (!ownershipSignal) return;
+    if (previousOwnershipSignal.current === undefined) {
+      previousOwnershipSignal.current = ownershipSignal;
+      return;
+    }
+    if (previousOwnershipSignal.current !== ownershipSignal) {
+      previousOwnershipSignal.current = ownershipSignal;
+      void refetchTokenOwner();
+    }
+  }, [ownershipSignal, refetchTokenOwner]);
+
+  const nextBidQueryKey = rpcQueryKeys.auction.nextBid(
+    chainId,
+    contractAddress,
+    tokenId,
+    auctionHouseAddress,
+  );
+  const shouldFetchNextBid =
+    open && !!listing && listing.highestBidder !== zeroAddress;
+  const { data: nextBid } = useQuery({
+    queryKey: nextBidQueryKey,
+    queryFn: () =>
+      readContract(web3Config, {
+        address: auctionHouseAddress as Address,
+        abi: parseAbi([
+          "function getNextBid(address nftAddress, uint256 tokenId) view returns (uint256)",
+        ]),
+        functionName: "getNextBid",
+        args: [contractAddress as Address, BigInt(tokenId)],
+        chainId,
+      }),
+    enabled: shouldFetchNextBid,
+  });
+  useSharedRpcPolling(nextBidQueryKey, refreshInterval, shouldFetchNextBid);
+
+  const minBid = listing
+    ? listing.highestBidder === zeroAddress
+      ? listing.reservePrice
+      : nextBid ?? null
+    : null;
+
+  const bid = useMemo(() => {
+    if (!bidInput) return null;
+    try {
+      return parseEther(bidInput);
+    } catch {
+      return null;
+    }
+  }, [bidInput]);
+
+  useEffect(() => {
+    if (!open || minBid === null) return;
+    setBidInput((currentInput) => {
+      try {
+        return currentInput && parseEther(currentInput) >= minBid
+          ? currentInput
+          : formatEther(minBid);
+      } catch {
+        return currentInput;
+      }
+    });
+  }, [minBid, open]);
 
   const latestSalePrice: bigint | undefined = useMemo(() => {
     if (!logs) return undefined;
@@ -339,26 +366,6 @@ const AuctionComponent = ({
     return undefined;
   }, [logs]);
 
-  useEffect(() => {
-    if (listing) {
-      if (listing.highestBidder === zeroAddress) {
-        setMinBid(listing.reservePrice);
-      } else {
-        readContract(web3Config, {
-          address: auctionHouseAddress as Address,
-          abi: parseAbi([
-            "function getNextBid(address nftAddress, uint256 tokenId) view returns (uint256)",
-          ]),
-          functionName: "getNextBid",
-          args: [contractAddress as Address, BigInt(tokenId)],
-          chainId,
-        }).then((value) => {
-          setMinBid(value as bigint);
-        });
-      }
-    }
-  }, [listing]);
-
   async function sendBid() {
     if (!address) return;
     if (!bid) return;
@@ -372,6 +379,9 @@ const AuctionComponent = ({
     }
 
     try {
+      // Avoid overlapping Radix modals, which can leave the page pointer-locked
+      // after both dialogs close.
+      setOpen(false);
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
         address: auctionHouseAddress as Address,
@@ -389,14 +399,14 @@ const AuctionComponent = ({
         chainId,
       });
 
-      setTimeout(() => setTransacting(false), 500);
+      setTransacting(false);
 
       if (status === "reverted") {
         toast.error("Transaction reverted, please try again");
+        setOpen(true);
       } else {
         toast.success("You are the highest bidder!");
-        setBid(null);
-        setOpen(false);
+        setBidInput("");
         triggerAuctionBidEvent({
           sender: address,
           chainId,
@@ -404,10 +414,11 @@ const AuctionComponent = ({
           tokenId,
           listing,
         });
-        refetchAll();
+        refetchListing();
       }
     } catch (e) {
       setTransacting(false);
+      setOpen(true);
       toastError(e);
     }
   }
@@ -456,7 +467,9 @@ const AuctionComponent = ({
           tokenId,
           listing,
         });
-        refetchAll();
+        refetchListing();
+        refetchTokenOwner();
+        refetchHistory();
       }
     } catch (e) {
       setTransacting(false);
@@ -506,7 +519,9 @@ const AuctionComponent = ({
           tokenId,
           listing,
         });
-        refetchAll();
+        refetchListing();
+        refetchTokenOwner();
+        refetchHistory();
       }
     } catch (e) {
       setTransacting(false);
@@ -562,7 +577,7 @@ const AuctionComponent = ({
                   <Button
                     className="tl-auction-submit-bid-button"
                     onClick={() => {
-                      setBid(minBid);
+                      setBidInput("");
                       setOpen(true);
                     }}
                   >
@@ -727,8 +742,8 @@ const AuctionComponent = ({
         <Dialog
           open={open}
           onOpenChange={(nextOpen) => {
-            setBid(nextOpen ? minBid : null);
             setOpen(nextOpen);
+            if (!nextOpen) setBidInput("");
           }}
         >
           <DialogContent>
@@ -741,14 +756,17 @@ const AuctionComponent = ({
               <div className="w-full flex gap-2 tl-auction-bid-input-group">
                 <div className="relative w-full">
                   <Input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     className="tl-auction-bid-input"
-                    placeholder={formatEther(minBid || BigInt(0))}
-                    defaultValue={parseFloat(formatEther(minBid || BigInt(0)))}
+                    placeholder={
+                      minBid === null ? "Loading..." : formatEther(minBid)
+                    }
+                    value={bidInput}
                     onChange={(e) => {
-                      setBid(
-                        e.target.value ? parseEther(e.target.value) : null,
-                      );
+                      if (/^\d*(?:\.\d{0,18})?$/.test(e.target.value)) {
+                        setBidInput(e.target.value);
+                      }
                     }}
                   />
                   <Paragraph className="absolute right-2 top-1/2 -translate-y-1/2 text-foreground/50">
@@ -769,7 +787,9 @@ const AuctionComponent = ({
                 </Button>
               </div>
               <Caption className="mt-4 tl-auction-min-bid">
-                Minimum Bid: {formatEther(minBid || BigInt(0))} ETH
+                {minBid === null
+                  ? "Loading minimum bid..."
+                  : `Minimum Bid: ${formatEther(minBid)} ETH`}
               </Caption>
               <Caption className="mt-2 font-light text-[10px]">
                 Bids in an auction are final and cannot be withdrawn. If you're

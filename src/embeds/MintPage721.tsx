@@ -45,6 +45,8 @@ import { triggerMint721Event } from "@/lib/events";
 import { useModal } from "connectkit";
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
+import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
+import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
 
 type MintedToken = {
   tokenId: number;
@@ -92,8 +94,13 @@ const MintPage721Component = ({
   }, [recipientOverride, address]);
 
   // Fetch stack data
+  const stackQueryKey = rpcQueryKeys.mint.stack721(
+    chainId,
+    contractAddress,
+    mintContractAddress,
+  );
   const { data: stack, refetch: refetchStack } = useQuery({
-    queryKey: [chainId, contractAddress, mintContractAddress],
+    queryKey: stackQueryKey,
     queryFn: async () => {
       const abi = parseAbi([
         "function getDrop(address nftAddress) view returns ((uint8 dropType, address payoutReceiver, uint256 initialSupply, uint256 supply, uint256 allowance, address currencyAddress, uint256 startTime, uint256 presaleDuration, uint256 presaleCost, bytes32 presaleMerkleRoot, uint256 publicDuration, uint256 publicCost, int256 decayRate, string baseUri))",
@@ -140,9 +147,8 @@ const MintPage721Component = ({
         return null;
       }
     },
-    refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
-    refetchOnWindowFocus: true,
   });
+  useSharedRpcPolling(stackQueryKey, refreshInterval);
 
   // On mount, get merkle tree
   useEffect(() => {

@@ -25,6 +25,8 @@ import {
 import { Wrapper } from "@/components/Wrapper";
 import { TransactingDialog } from "@/components/TransactingDialog";
 import { nftViewUrl, toastError } from "@/lib/utils";
+import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
+import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
 
 const SendAndReceiveERC1155TLRaffleComponent = ({
   chainId,
@@ -37,21 +39,14 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
 }) => {
   const { address, chainId: currentChainId } = useAccount();
   const { setOpen: openCkModal } = useModal();
-  const [raffleState, setRaffleState] = useState<
-    | "NA"
-    | "NOT OPEN"
-    | "ENTRY PERIOD"
-    | "CANCELED"
-    | "WAITING ON REVEAL"
-    | "REVEALED"
-  >("NA");
-  const [countdownTimestamp, setCountdownTimestamp] = useState<number | null>(
-    null
-  );
   const [transacting, setTransacting] = useState(false);
 
+  const raffleQueryKey = rpcQueryKeys.raffle.details(
+    chainId,
+    raffleContractAddress,
+  );
   const { data: raffleData, refetch: refetchRaffleData } = useQuery({
-    queryKey: [chainId, raffleContractAddress, "snr-erc1155tl-raffle"],
+    queryKey: raffleQueryKey,
     queryFn: async () => {
       const r = await readContracts(web3Config, {
         contracts: [
@@ -74,9 +69,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
         ],
       });
 
-      // set states
       if (r[0].error || r[1].error) {
-        setRaffleState("NA");
         return undefined;
       }
       const raffle = {
@@ -89,35 +82,50 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
 
       const rc = r[1].result;
 
-      const now = dayjs().unix();
-      if (now < raffle.openAt) {
-        setRaffleState("NOT OPEN");
-        setCountdownTimestamp(raffle.openAt);
-      } else if (now <= raffle.openAt + raffle.duration) {
-        setCountdownTimestamp(raffle.openAt + raffle.duration);
-        setRaffleState("ENTRY PERIOD");
-      } else if (raffle.canceled) {
-        setRaffleState("CANCELED");
-      } else if (rc.seed !== zeroHash) {
-        setRaffleState("REVEALED");
-      } else {
-        setRaffleState("WAITING ON REVEAL");
-      }
-
       return { raffle, rc };
     },
-    refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
-    refetchOnWindowFocus: true,
   });
+  useSharedRpcPolling(raffleQueryKey, refreshInterval);
 
+  const { raffleState, countdownTimestamp } = useMemo(() => {
+    if (!raffleData) {
+      return { raffleState: "NA" as const, countdownTimestamp: null };
+    }
+    const now = dayjs().unix();
+    if (now < raffleData.raffle.openAt) {
+      return {
+        raffleState: "NOT OPEN" as const,
+        countdownTimestamp: raffleData.raffle.openAt,
+      };
+    }
+    if (now <= raffleData.raffle.openAt + raffleData.raffle.duration) {
+      return {
+        raffleState: "ENTRY PERIOD" as const,
+        countdownTimestamp:
+          raffleData.raffle.openAt + raffleData.raffle.duration,
+      };
+    }
+    if (raffleData.raffle.canceled) {
+      return { raffleState: "CANCELED" as const, countdownTimestamp: null };
+    }
+    if (raffleData.rc.seed !== zeroHash) {
+      return { raffleState: "REVEALED" as const, countdownTimestamp: null };
+    }
+    return {
+      raffleState: "WAITING ON REVEAL" as const,
+      countdownTimestamp: null,
+    };
+  }, [raffleData]);
+
+  const inputBalanceQueryKey = rpcQueryKeys.inputBalance(
+    chainId,
+    raffleData?.raffle.inputContractAddress,
+    raffleData?.raffle.inputTokenId,
+    address,
+  );
   const { data: inputTokenBalance, refetch: refetchInputTokenBalance } =
     useQuery({
-      queryKey: [
-        chainId,
-        raffleContractAddress,
-        address,
-        "input-token-balance",
-      ],
+      queryKey: inputBalanceQueryKey,
       queryFn: async () => {
         if (!raffleData) return undefined;
         return readContract(web3Config, {
@@ -130,12 +138,21 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
           chainId,
         });
       },
-      refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
       enabled: !!address && !!raffleData,
     });
+  useSharedRpcPolling(
+    inputBalanceQueryKey,
+    refreshInterval,
+    !!address && !!raffleData,
+  );
 
+  const userEntryQueryKey = rpcQueryKeys.raffle.userEntry(
+    chainId,
+    raffleContractAddress,
+    address,
+  );
   const { data: userEntry, refetch: refetchUserEntry } = useQuery({
-    queryKey: [chainId, raffleContractAddress, address, "user-entry"],
+    queryKey: userEntryQueryKey,
     queryFn: async () => {
       if (!address) return undefined;
       const r = await readContracts(web3Config, {
@@ -167,9 +184,9 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
 
       return { ...r[0].result, isWinner: r[1].result };
     },
-    refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
     enabled: !!address,
   });
+  useSharedRpcPolling(userEntryQueryKey, refreshInterval, !!address);
 
   const refetchAll = () => {
     refetchRaffleData();

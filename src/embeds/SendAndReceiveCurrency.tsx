@@ -26,6 +26,8 @@ import {
   nftViewUrl,
   toastError,
 } from "@/lib/utils";
+import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
+import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
 
 const SendAndReceiveCurrencyComponent = ({
   chainId,
@@ -39,14 +41,16 @@ const SendAndReceiveCurrencyComponent = ({
   const maxRedemptionsPerTransaction = 50;
   const { address, chainId: currentChainId } = useAccount();
   const { setOpen: openCkModal } = useModal();
-  const [redemptionState, setRedemptionState] = useState<
-    "NA" | "NOT OPEN" | "OPEN" | "ENDED"
-  >("NA");
   const [numRedemptions, setNumRedemptions] = useState(1);
   const [transacting, setTransacting] = useState(false);
 
+  const redemptionQueryKey = rpcQueryKeys.redemption(
+    "currency",
+    chainId,
+    contractAddress,
+  );
   const { data: redemptionData, refetch: refetchRedemptionData } = useQuery({
-    queryKey: [chainId, contractAddress, "snr-currency"],
+    queryKey: redemptionQueryKey,
     queryFn: async () => {
       const r = await readContract(web3Config, {
         address: contractAddress as Address,
@@ -57,23 +61,32 @@ const SendAndReceiveCurrencyComponent = ({
         chainId,
       });
 
-      // set states
-      if (!r.open) {
-        setRedemptionState("NOT OPEN");
-      } else if (r.finalized || r.numRedeemed === r.maxRedemptions) {
-        setRedemptionState("ENDED");
-      } else {
-        setRedemptionState("OPEN");
-      }
-
       return r;
     },
-    refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
-    refetchOnWindowFocus: true,
   });
+  useSharedRpcPolling(redemptionQueryKey, refreshInterval);
 
-  const { data: currencyData, refetch: refetchCurrencyData } = useQuery({
-    queryKey: [chainId, contractAddress, "currency-data"],
+  const redemptionState = useMemo<"NA" | "NOT OPEN" | "OPEN" | "ENDED">(
+    () => {
+      if (!redemptionData) return "NA";
+      if (!redemptionData.open) return "NOT OPEN";
+      if (
+        redemptionData.finalized ||
+        redemptionData.numRedeemed === redemptionData.maxRedemptions
+      ) {
+        return "ENDED";
+      }
+      return "OPEN";
+    },
+    [redemptionData],
+  );
+
+  const currencyQueryKey = rpcQueryKeys.currencyMetadata(
+    chainId,
+    redemptionData?.currencyAddress,
+  );
+  const { data: currencyData } = useQuery({
+    queryKey: currencyQueryKey,
     queryFn: async () => {
       if (!redemptionData) return undefined;
       if (redemptionData.currencyAddress === zeroAddress) {
@@ -106,13 +119,19 @@ const SendAndReceiveCurrencyComponent = ({
         decimals: Number(r[1].result),
       };
     },
-    refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
     enabled: !!redemptionData,
+    staleTime: Infinity,
   });
 
+  const inputBalanceQueryKey = rpcQueryKeys.inputBalance(
+    chainId,
+    redemptionData?.inputContractAddress,
+    redemptionData?.inputTokenId,
+    address,
+  );
   const { data: inputTokenBalance, refetch: refetchInputTokenBalance } =
     useQuery({
-      queryKey: [chainId, contractAddress, address, "input-token-balance"],
+      queryKey: inputBalanceQueryKey,
       queryFn: async () => {
         if (!redemptionData) return undefined;
         const balance = await readContract(web3Config, {
@@ -127,13 +146,16 @@ const SendAndReceiveCurrencyComponent = ({
 
         return balance;
       },
-      refetchInterval: refreshInterval < 1000 ? 1000 : refreshInterval,
       enabled: !!address && !!redemptionData,
     });
+  useSharedRpcPolling(
+    inputBalanceQueryKey,
+    refreshInterval,
+    !!address && !!redemptionData,
+  );
 
   const refetchAll = () => {
     refetchRedemptionData();
-    refetchCurrencyData();
     refetchInputTokenBalance();
   };
 
