@@ -804,7 +804,11 @@ const AuctionComponent = ({
       </Wrapper>
       {["UPCOMING", "LIVE"].includes(saleState) && countdownTimestamp && (
         <CountdownTimer
-          label={`Auction ${saleState === "UPCOMING" ? "opens" : "ends"}`}
+          label={
+            listing.type_ === ListingType.BUY_NOW
+              ? "Sale opens in"
+              : `Auction ${saleState === "UPCOMING" ? "opens" : "ends"}`
+          }
           endTime={countdownTimestamp}
         />
       )}
