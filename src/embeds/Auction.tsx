@@ -26,7 +26,7 @@ import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
 import { useModal } from "connectkit";
 import { Component } from "@/components/Component";
-import { marketplaceName, nftViewUrl, toastError } from "@/lib/utils";
+import { marketplaceName, nftViewUrl, txToast } from "@/lib/utils";
 import { SquareArrowOutUpRightIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -44,7 +44,6 @@ import {
   triggerBuyNowEvent,
 } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
-import { TransactingDialog } from "@/components/TransactingDialog";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
 
@@ -378,10 +377,8 @@ const AuctionComponent = ({
       }
     }
 
+    const tx = txToast();
     try {
-      // Avoid overlapping Radix modals, which can leave the page pointer-locked
-      // after both dialogs close.
-      setOpen(false);
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
         address: auctionHouseAddress as Address,
@@ -394,6 +391,8 @@ const AuctionComponent = ({
         chainId,
       });
 
+      tx.pending();
+
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
         chainId,
@@ -402,10 +401,10 @@ const AuctionComponent = ({
       setTransacting(false);
 
       if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
-        setOpen(true);
+        tx.error("Transaction reverted, please try again");
       } else {
-        toast.success("You are the highest bidder!");
+        tx.success("You are the highest bidder!");
+        setOpen(false);
         setBidInput("");
         triggerAuctionBidEvent({
           sender: address,
@@ -418,8 +417,7 @@ const AuctionComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      setOpen(true);
-      toastError(e);
+      tx.error(e);
     }
   }
 
@@ -435,6 +433,7 @@ const AuctionComponent = ({
       }
     }
 
+    const tx = txToast();
     try {
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
@@ -448,17 +447,19 @@ const AuctionComponent = ({
         chainId,
       });
 
+      tx.pending();
+
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
         chainId,
       });
 
-      setTimeout(() => setTransacting(false), 500);
+      setTransacting(false);
 
       if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
+        tx.error("Transaction reverted, please try again");
       } else {
-        toast.success("You own this piece!");
+        tx.success("You own this piece!");
         setOpen(false);
         triggerBuyNowEvent({
           sender: address,
@@ -473,7 +474,7 @@ const AuctionComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      toastError(e);
+      tx.error(e);
     }
   }
 
@@ -488,6 +489,7 @@ const AuctionComponent = ({
       }
     }
 
+    const tx = txToast();
     try {
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
@@ -500,17 +502,19 @@ const AuctionComponent = ({
         chainId,
       });
 
+      tx.pending();
+
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
         chainId,
       });
 
-      setTimeout(() => setTransacting(false), 500);
+      setTransacting(false);
 
       if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
+        tx.error("Transaction reverted, please try again");
       } else {
-        toast.success("Auction settled!");
+        tx.success("Auction settled!");
         setOpen(false);
         triggerAuctionSettleEvent({
           sender: address,
@@ -525,7 +529,7 @@ const AuctionComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      toastError(e);
+      tx.error(e);
     }
   }
 
@@ -800,7 +804,6 @@ const AuctionComponent = ({
             </div>
           </DialogContent>
         </Dialog>
-        <TransactingDialog transacting={transacting} />
       </Wrapper>
       {["UPCOMING", "LIVE"].includes(saleState) && countdownTimestamp && (
         <CountdownTimer

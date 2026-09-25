@@ -18,7 +18,9 @@ This repo uses React + Vite to build custom html components for Transient Web3 i
 - `src/` — All files needed
 - `components/` — shared UI components
 - `components/ui/` — shadcn/ui components
-- `lib/` — config and utilities
+- `components/mint/` — pieces shared by the mint pages (price block, "Pay on" selector, gift recipient, pending payment notice)
+- `hooks/` — shared hooks (`useSharedRpcPolling`, `useCrossChainPayment`)
+- `lib/` — config and utilities (`relay.ts` wraps the Relay SDK, `rpcQueryKeys.ts` holds query keys for polled reads)
 - `embeds/` — individual components that become custom components
 
 ## Styling conventions
@@ -26,30 +28,34 @@ This repo uses React + Vite to build custom html components for Transient Web3 i
 - Tailwind v4; prefer inline utility classes.
 - Component-specific styles live in the component.
 - Global tokens (colors, fonts, radii) live in `src/index.css`.
+- Every rendered element gets a `tl-*` override class so embedders can restyle it. Put the `tl-*` class last (after `className` when using `cn()`), and add any new class to the "Custom Class Overrides" list in `README.md`. Remove classes from that list when the element is removed.
 
 
 ## Web3
 
-- Wallet connection uses RainbowKit + Wagmi.
-- Configure app name, WalletConnect project ID, and chains in `components/Web3Provider.tsx`.
+- Wallet connection uses ConnectKit + Wagmi.
+- Configure app name, WalletConnect project ID, chains, and RPC URLs in `components/Web3Provider.tsx`.
 
 ### Reading from the blockchain
 
-Use wagmi **action functions** (`readContract`, `readContracts` from `wagmi/actions`) rather than wagmi React hooks. Wrap them in `@tanstack/react-query`'s `useQuery` for caching and polling:
+Use wagmi **action functions** (`readContract`, `readContracts` from `wagmi/actions`) rather than wagmi React hooks. Wrap them in `@tanstack/react-query`'s `useQuery` for caching. For polled reads, use a key from `rpcQueryKeys` and `useSharedRpcPolling` instead of `refetchInterval`. It dedupes polling across embeds and pauses when the embed is off screen or the tab is hidden:
 
 ```ts
 import { readContract, readContracts } from 'wagmi/actions';
+import { useSharedRpcPolling } from '@/hooks/useSharedRpcPolling';
+import { rpcQueryKeys } from '@/lib/rpcQueryKeys';
 
+const queryKey = rpcQueryKeys.mint.stack1155(chainId, contractAddress, tokenId, mintContractAddress);
 const { data, refetch } = useQuery({
-  queryKey: ['unique-key', address],
+  queryKey,
   queryFn: async () => {
     return await readContracts(web3Config, {
       allowFailure: false,
       contracts: [/* ... */],
     });
   },
-  refetchInterval: 4_000,
 });
+useSharedRpcPolling(queryKey, refreshInterval);
 ```
 
 Use `readContracts` (plural) to batch multiple calls in one request. Use `readContract` (singular) for one-off reads.
@@ -60,6 +66,7 @@ Use `writeContract` and `waitForTransactionReceipt` from `wagmi/actions` — not
 
 ```ts
 import { switchChain, waitForTransactionReceipt, writeContract } from 'wagmi/actions';
+import { txToast } from '@/lib/utils';
 
 async function doWrite() {
   // 1. Ensure correct chain
@@ -67,19 +74,33 @@ async function doWrite() {
     await switchChain(web3Config, { chainId: appChainId });
   }
 
-  // 2. Submit transaction
-  const hash = await writeContract(web3Config, { /* ... */ });
+  const tx = txToast();
+  try {
+    // 2. Submit transaction
+    const hash = await writeContract(web3Config, { /* ... */ });
+    tx.pending();
 
-  // 3. Wait for receipt
-  const receipt = await waitForTransactionReceipt(web3Config, { hash, chainId: appChainId });
+    // 3. Wait for receipt
+    const receipt = await waitForTransactionReceipt(web3Config, { hash, chainId: appChainId });
 
-  if (receipt.status === 'reverted') {
-    throw new Error('Transaction reverted.');
+    if (receipt.status === 'reverted') {
+      tx.error('Transaction reverted, please try again');
+      return;
+    }
+
+    // 4. Handle success (refetch data, update UI, etc.)
+    tx.success('Transaction successful!');
+  } catch (e) {
+    tx.error(e);
   }
-
-  // 4. Handle success (refetch data, update UI, etc.)
 }
 ```
+
+Transaction feedback uses `txToast()` from `lib/utils` (a loading toast that resolves in place to success or error). There is no transaction dialog.
+
+### Cross-chain payments
+
+The mint pages let collectors pay with ETH from another chain via [Relay](https://relay.link). `useCrossChainPayment` handles pay-chain selection, balances, quotes, execution, and tracking pending requests. `lib/relay.ts` wraps the Relay SDK client. Pass the encoded mint calldata and value to the hook, and route the write through `executeCrossChain` when `isCrossChain` is true. Cross-chain is only enabled for paid, ETH-priced drops. A mint can finish after the flow ends (a pending payment), so fire the embed's success event from `onPendingSettled` as well as the normal success path. It passes the paying `sender` and the destination receipt (or null).
 
 ### General web3 conventions
 

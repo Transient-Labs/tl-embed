@@ -22,6 +22,25 @@ import {
 import { Address, WalletStatus } from "@/lib/types";
 import { queryClient } from "@/lib/queryClient";
 
+// RPC URL for each chain
+export const rpcUrls: Record<number, string> = {
+  [mainnet.id]:
+    config?.rpcUrls?.ethereum || "https://ethereum-rpc.publicnode.com",
+  [sepolia.id]:
+    config?.rpcUrls?.sepolia || "https://ethereum-sepolia-rpc.publicnode.com",
+  [shape.id]: config?.rpcUrls?.shape || "https://mainnet.shape.network",
+  [shapeSepolia.id]:
+    config?.rpcUrls?.shapeSepolia || "https://sepolia.shape.network",
+  [base.id]: config?.rpcUrls?.base || "https://base-rpc.publicnode.com",
+  [baseSepolia.id]:
+    config?.rpcUrls?.baseSepolia || "https://base-sepolia-rpc.publicnode.com",
+  [arbitrum.id]:
+    config?.rpcUrls?.arbitrum || "https://arbitrum-one-rpc.publicnode.com",
+  [arbitrumSepolia.id]:
+    config?.rpcUrls?.arbitrumSepolia ||
+    "https://arbitrum-sepolia-rpc.publicnode.com",
+};
+
 export const web3Config = createConfig(
   getDefaultConfig({
     // Your dApps chains
@@ -29,34 +48,14 @@ export const web3Config = createConfig(
       ? [sepolia, shapeSepolia, baseSepolia, arbitrumSepolia]
       : [mainnet, shape, base, arbitrum],
     transports: {
-      // RPC URL for each chain
-      [mainnet.id]: http(
-        config?.rpcUrls?.ethereum || "https://ethereum-rpc.publicnode.com",
-      ),
-      [sepolia.id]: http(
-        config?.rpcUrls?.sepolia ||
-          "https://ethereum-sepolia-rpc.publicnode.com",
-      ),
-      [shape.id]: http(
-        config?.rpcUrls?.shape || "https://mainnet.shape.network",
-      ),
-      [shapeSepolia.id]: http(
-        config?.rpcUrls?.shapeSepolia || "https://sepolia.shape.network",
-      ),
-      [base.id]: http(
-        config?.rpcUrls?.base || "https://base-rpc.publicnode.com",
-      ),
-      [baseSepolia.id]: http(
-        config?.rpcUrls?.baseSepolia ||
-          "https://base-sepolia-rpc.publicnode.com",
-      ),
-      [arbitrum.id]: http(
-        config?.rpcUrls?.arbitrum || "https://arbitrum-one-rpc.publicnode.com",
-      ),
-      [arbitrumSepolia.id]: http(
-        config?.rpcUrls?.arbitrumSepolia ||
-          "https://arbitrum-sepolia-rpc.publicnode.com",
-      ),
+      [mainnet.id]: http(rpcUrls[mainnet.id]),
+      [sepolia.id]: http(rpcUrls[sepolia.id]),
+      [shape.id]: http(rpcUrls[shape.id]),
+      [shapeSepolia.id]: http(rpcUrls[shapeSepolia.id]),
+      [base.id]: http(rpcUrls[base.id]),
+      [baseSepolia.id]: http(rpcUrls[baseSepolia.id]),
+      [arbitrum.id]: http(rpcUrls[arbitrum.id]),
+      [arbitrumSepolia.id]: http(rpcUrls[arbitrumSepolia.id]),
     },
 
     // Required API Keys

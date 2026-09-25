@@ -3,6 +3,7 @@ import { twMerge } from "tailwind-merge"
 import { StackPhase } from "./types";
 import { isTestnetMode, knownPhrases } from "./constants";
 import { toast } from "sonner";
+import { formatEther } from "viem";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -176,16 +177,56 @@ export function uriToUrl(uri: string): string {
   }
 }
 
-export function toastError(e: unknown) {
+export function toastError(e: unknown, id?: string | number) {
   const message = e instanceof Error ? e.message : String(e);
+  const matchingPhrases = knownPhrases.filter((phrase) =>
+    message.includes(phrase.phrase),
+  );
 
-  if (!knownPhrases.some((phrase) => message.includes(phrase.phrase))) {
-    toast.error(message);
+  if (matchingPhrases.length === 0) {
+    toast.error(message, { id });
+  } else if (matchingPhrases.every((phrase) => !phrase.message)) {
+    if (id !== undefined) toast.dismiss(id);
   } else {
-    knownPhrases.forEach((phrase) => {
-      if (message.includes(phrase.phrase) && phrase.message) {
-        toast.error(phrase.message);
+    matchingPhrases.forEach((phrase) => {
+      if (phrase.message) {
+        toast.error(phrase.message, { id });
       }
     });
   }
+}
+
+/**
+ * A loading toast for a transaction that updates in place and resolves to a success
+ * or error toast. Once resolved, later errors show as a new toast.
+ */
+export function txToast() {
+  let id: string | number | undefined = toast.loading("Confirm in your wallet");
+
+  return {
+    pending: (message = "Transaction pending...") => {
+      if (id !== undefined) toast.loading(message, { id });
+    },
+    success: (message: string) => {
+      toast.success(message, { id });
+      id = undefined;
+    },
+    error: (e: unknown) => {
+      toastError(e, id);
+      id = undefined;
+    },
+  };
+}
+
+export function formatEthDisplay(value: bigint, maxDecimals = 5) {
+  return Number(formatEther(value)).toLocaleString("en-US", {
+    maximumFractionDigits: maxDecimals,
+  });
+}
+
+export function formatUsd(value: number) {
+  return value.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+  });
 }

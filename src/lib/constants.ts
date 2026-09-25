@@ -11,7 +11,7 @@ export const knownPhrases = [
   {
     phrase:
       "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account",
-    message: "Insufficient funds, please bridge some ETH!",
+    message: "Insufficient funds",
   },
 ];
 

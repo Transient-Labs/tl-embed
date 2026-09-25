@@ -167,6 +167,40 @@ values.
 | `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
 | `view-on-transient` | boolean | No | `true` | Whether to show the "View on Transient" link. |
 
+#### Cross-chain minting
+
+Both mint pages let collectors pay with ETH from any supported chain (Ethereum,
+Base, Arbitrum, Shape, or their testnets in testnet mode) using
+[Relay](https://relay.link). No extra attributes or API keys are needed.
+
+- **Pay on selector.** Collectors pick the chain they want to pay from. The list
+  shows their ETH balance on each chain, and a check mark appears when the
+  drop's own chain is selected. Only chains Relay currently accepts deposits on are listed; the drop's
+  chain is always available.
+- **Bridge fee quote.** When a different chain is selected, a live Relay quote
+  is fetched and the bridge fee is shown under the selector. The Mint button
+  stays disabled until a valid quote is available.
+- **Execution.** Relay bridges the ETH and runs the mint on the drop's chain in
+  one flow. The collector only signs on the chain they pay from.
+- **Pending payments.** If the payment is sent but the mint can't be confirmed
+  yet, the page shows a notice with a link to track it on Relay, and minting is
+  paused until it settles. A toast then reports whether the mint completed or
+  the ETH was refunded.
+- **USD estimate.** The price shows an approximate USD value next to the ETH
+  amount.
+
+Cross-chain payment only applies to paid, ETH-priced drops in the upcoming,
+presale, or public sale phase. Free drops and drops priced in an ERC-20 are
+minted on the drop's chain only. Relay uses the same `rpcUrls` from
+`window.tlConfig`, and uses Relay's testnet API when `testnet: true`.
+
+#### Delegate or gift
+
+Both mint pages include an optional "Delegate or gift" section. Expanding it
+shows an address input. When a valid address is entered, the mint goes to that
+address instead of the connected wallet, and the allowlist and allowance checks
+use the recipient's address.
+
 ### `<tl-snr-erc1155tl-raffle>`
 
 | Attribute | Type | Required | Default | Description |
@@ -210,8 +244,10 @@ placeholder, then mounts the full React/Web3 component when it enters the
 viewport. Blockchain reads and polling do not start until that mount happens.
 
 After an embed mounts once, it stays mounted even if the user scrolls away. This
-keeps wallet state, open dialogs, form input, and cached query data stable. It
-also means polling continues for embeds that have already been viewed.
+keeps wallet state, open dialogs, form input, and cached query data stable.
+Polling pauses while an embed is scrolled out of view or the browser tab is
+hidden, and resumes when it comes back. Embeds that read the same contract data
+share one polling request.
 
 The bundled stylesheet sets all `<tl-...>` custom elements to `display: block`
 so they behave like normal page sections and reserve predictable layout space.
@@ -225,6 +261,8 @@ You need to add the style overrides in the body
 The components are built with tailwindcss v4 and Shadcn/ui. 
 You'll override css variables for main colors and style.
 There are also classes that you can override for more control (advanced).
+Transaction progress (pending, success, error) is shown as toasts, which you can
+style with `.tl-toaster`.
 
 CSS Variables:
 ```css
@@ -305,9 +343,16 @@ CSS Variables:
 ```
 Custom Class Overrides:
 ```css
+/* Shared */
 .tl-root
 .tl-lazy-placeholder
+.tl-wrapper
 .tl-address-display
+.tl-toaster
+.tl-pulse-dot
+.tl-chain-icon
+
+/* Dialogs */
 .tl-dialog-overlay
 .tl-dialog-content
 .tl-dialog-header
@@ -317,11 +362,21 @@ Custom Class Overrides:
 .tl-dialog-action
 .tl-dialog-cancel
 .tl-dialog-close
+
+/* Inputs and selects */
 .tl-input
+.tl-select-trigger
+.tl-select-content
+.tl-select-item
+
+/* Typography */
+.tl-title-2
 .tl-title-3
 .tl-title-4
 .tl-paragraph
 .tl-caption
+
+/* Buttons */
 .tl-button-default
 .tl-button-destructive
 .tl-button-outline
@@ -332,19 +387,28 @@ Custom Class Overrides:
 .tl-button-size-sm
 .tl-button-size-lg
 .tl-button-size-icon
-.tl-toaster
+
+/* Counter */
+.tl-counter-root
+.tl-counter-decrement-button
+.tl-counter-increment-button
+.tl-counter-max-button
+.tl-counter-display
+.tl-counter-minus-icon
+.tl-counter-plus-icon
+
+/* Countdown */
 .tl-countdown-root
 .tl-countdown-text-group
 .tl-countdown-label
 .tl-countdown-time
-.tl-tx-dialog-title
-.tl-tx-dialog-root
-.tl-tx-dialog-spinner
-.tl-tx-dialog-text
-.tl-wrapper
+
+/* Connect and SIWE buttons */
 .tl-connect-button
 .tl-siwe-button
 .tl-siwe-connect-button
+
+/* Auction */
 .tl-auction-root
 .tl-auction-top-section
 .tl-auction-price-label
@@ -362,7 +426,9 @@ Custom Class Overrides:
 .tl-auction-bids-caption
 .tl-auction-history-title
 .tl-auction-history-group
-.tl-auction-history-bid
+.tl-auction-history-loading
+.tl-auction-history-error
+.tl-auction-history-empty
 .tl-auction-history-list-entry
 .tl-auction-history-cancel-entry
 .tl-auction-history-bid-entry
@@ -375,29 +441,59 @@ Custom Class Overrides:
 .tl-auction-bid-input
 .tl-auction-bid-button
 .tl-auction-min-bid
+
+/* Mint pages */
 .tl-mint-root
+.tl-mint-not-configured-text
 .tl-mint-top-section
 .tl-mint-phase
 .tl-mint-supply
 .tl-mint-middle-section
 .tl-mint-middle-left-section
-.tl-mint-allowance-caption
 .tl-mint-price-caption
+.tl-mint-price-row
 .tl-mint-price
+.tl-mint-usd-price
 .tl-mint-protocol-fee-caption
 .tl-mint-middle-right-section
+.tl-mint-allowance-caption
 .tl-mint-bottom-section
 .tl-mint-button
 .tl-mint-connect-button
 .tl-mint-recipient-section
 .tl-mint-recipient-display
-.tl-mint-to-other-button
 .tl-mint-disabled-text
-.tl-mint-recipient-dialog
+.tl-mint-view-on-transient-text
+
+/* Mint pages: cross-chain "Pay on" selector */
+.tl-mint-pay-on-section
+.tl-mint-pay-on-caption
+.tl-mint-pay-on-trigger
+.tl-mint-pay-on-value
+.tl-mint-pay-on-content
+.tl-mint-pay-on-item
+.tl-mint-pay-on-chain-icon
+.tl-mint-pay-on-chain-name
+.tl-mint-pay-on-native-check
+.tl-mint-pay-on-balance
+.tl-mint-pay-on-quote
+.tl-mint-pending-payment-text
+.tl-mint-pending-payment-link
+
+/* Mint pages: "Delegate or gift" recipient */
+.tl-mint-gift-section
+.tl-mint-gift-toggle
+.tl-mint-gift-caption
+.tl-mint-gift-icon
+.tl-mint-gift-optional
+.tl-mint-gift-chevron
+.tl-mint-gift-input-group
 .tl-mint-recipient-input
-.tl-mint-save-recipient
+.tl-mint-gift-error
+
+/* Mint pages: success dialog */
 .tl-mint-success-dialog-root
-.tl-mint-recipient-dialog
+.tl-mint-recipient-dialog /* token list inside the success dialog */
 .tl-mint-success-token-root
 .tl-mint-success-token-image
 .tl-mint-success-token-placeholder
@@ -405,11 +501,13 @@ Custom Class Overrides:
 .tl-mint-success-token-title
 .tl-mint-success-view-on-opensea-text
 .tl-mint-success-loading-text
-.tl-mint-view-on-transient-text
+
+/* Send and receive */
 .tl-snr-root
 .tl-snr-redemption-data-container
 .tl-snr-user-data-container
 .tl-snr-connect-button
+.tl-snr-section-title-wrapper
 .tl-snr-section-title
 .tl-snr-data-span
 .tl-snr-link
@@ -507,3 +605,12 @@ after a refresh, reconnect, account switch, or chain switch.
 | `tl-snr-currency-redemption` | A currency redemption succeeds | `sender, chainId, contractAddress, numRedemptions` |
 | `tl-snr-erc1155tl-redemption` | An ERC-1155 redemption succeeds | `sender, chainId, contractAddress, numRedemptions` |
 | `tl-snr-erc721tl-redemption` | An ERC-721 redemption succeeds | `sender, chainId, contractAddress, numRedemptions, logs` |
+
+For cross-chain mints, `chainId` in `tl-mint-721` and `tl-mint-1155` is the
+drop's chain, not the chain the collector paid on, and `logs` in `tl-mint-721`
+come from the mint transaction on the drop's chain. If a cross-chain payment is
+still pending when the mint flow ends, the mint event fires later, once Relay
+reports the mint completed; `sender` is still the wallet that paid. A mint that
+was refunded or failed does not fire an event. `logs` is an empty array if the
+mint transaction's receipt can't be fetched, so don't rely on it being
+non-empty.

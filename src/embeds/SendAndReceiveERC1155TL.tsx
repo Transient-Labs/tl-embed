@@ -19,9 +19,8 @@ import { Component } from "@/components/Component";
 import { toast } from "sonner";
 import { triggerSNRERC1155TLRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
-import { TransactingDialog } from "@/components/TransactingDialog";
 import Counter from "@/components/Counter";
-import { nftViewUrl, toastError } from "@/lib/utils";
+import { nftViewUrl, txToast } from "@/lib/utils";
 import { CountdownTimer } from "@/components/Countdown";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
@@ -166,6 +165,7 @@ const SendAndReceiveERC1155TLComponent = ({
       }
     }
 
+    const tx = txToast();
     try {
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
@@ -184,17 +184,19 @@ const SendAndReceiveERC1155TLComponent = ({
         chainId,
       });
 
+      tx.pending();
+
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
         chainId,
       });
 
-      setTimeout(() => setTransacting(false), 500);
+      setTransacting(false);
 
       if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
+        tx.error("Transaction reverted, please try again");
       } else {
-        toast.success("Transaction succeeded!");
+        tx.success("Transaction succeeded!");
         triggerSNRERC1155TLRedemption({
           sender: address,
           chainId,
@@ -206,7 +208,7 @@ const SendAndReceiveERC1155TLComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      toastError(e);
+      tx.error(e);
     }
   }
 
@@ -362,7 +364,6 @@ const SendAndReceiveERC1155TLComponent = ({
             Connect Wallet
           </Button>
         )}
-        <TransactingDialog transacting={transacting} />
       </Wrapper>
       {["NOT OPEN", "OPEN"].includes(redemptionState) && countdownTimestamp && (
         <CountdownTimer

@@ -51,7 +51,7 @@ export const CountdownTimer = ({
   label: string;
   endTime: number | null;
 }) => (
-  <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-96 max-w-full bg-background tl-countdown-root">
+  <div className="p-4 mt-2 border-(length:--border-width) border-input rounded-lg w-full sm:w-[28rem] max-w-full bg-background tl-countdown-root">
     <div className="w-full flex justify-between items-center tl-countdown-text-group">
       <Caption className="tl-countdown-label">{label}</Caption>
       <Title4 className="font-mono tl-countdown-time">

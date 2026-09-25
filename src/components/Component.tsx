@@ -75,7 +75,7 @@ export const Component = ({
         <div
           aria-hidden="true"
           className={cn(
-            "w-full max-w-full sm:w-96 min-h-32 rounded-lg border-(length:--border-width) border-border bg-muted/40 animate-pulse tl-lazy-placeholder",
+            "w-full max-w-full sm:w-[28rem] min-h-32 rounded-lg border-(length:--border-width) border-border bg-muted/40 animate-pulse tl-lazy-placeholder",
             lazyPlaceholderClassName,
           )}
         />

@@ -23,9 +23,9 @@
     window.tlConfig = {
       mode: "light",
       rpcUrls: {
-        ethereum: "https://eth-mainnet.g.alchemy.com/v2/98SpYkG31YnJkLbr5dSGMG2rI924IhBl",
-        sepolia: "https://eth-sepolia.g.alchemy.com/v2/98SpYkG31YnJkLbr5dSGMG2rI924IhBl",
-        base: "https://base-mainnet.g.alchemy.com/v2/98SpYkG31YnJkLbr5dSGMG2rI924IhBl"
+        // ethereum: "https://eth-mainnet.g.alchemy.com/v2/",
+        // sepolia: "https://eth-sepolia.g.alchemy.com/v2/",
+        // base: "https://base-mainnet.g.alchemy.com/v2/"
       },
       testnet: true
     }
@@ -36,35 +36,9 @@
 <body>
 
   <tl-connect-button variant="outline"></tl-connect-button>
-  <tl-siwe-button chain-id="1" site-name="Test Site" terms-url=""></tl-siwe-button>
-  <tl-auction chain-id="11155111" contract-address="0xe84a661fa6d2405cfb3f4a17f210102980b8a878" token-id="7"
-    auction-house-address="0x6f66b95a0c512f3497fb46660e0bc3b94b989f8d" refresh-interval="6000"></tl-auction>
-  <tl-auction chain-id="11155111" contract-address="0xe84a661fa6d2405cfb3f4a17f210102980b8a878" token-id="8"
-    auction-house-address="0x6f66b95a0c512f3497fb46660e0bc3b94b989f8d" refresh-interval="6000"></tl-auction>
-  <tl-auction chain-id="11155111" contract-address="0xe84a661fa6d2405cfb3f4a17f210102980b8a878" token-id="1"
-    auction-house-address="0x6f66b95a0c512f3497fb46660e0bc3b94b989f8d" refresh-interval="6000"></tl-auction>
-  <tl-mint-page-721 chain-id="11155111" contract-address="0x5d0f1d5537a89b8aa37ec538f12bcb0561be6090"
-    mint-contract-address="0x384092784cfaa91efaa77870c04d958e20840242" allowlist-url="" slug=""
-    refresh-interval="6000"></tl-mint-page-721>
-
-  <!-- <tl-mint-page-1155 chain-id="8453" contract-address="0xc5b35d12ef5d8793c2f566ad83dc9fc245529e29" token-id="1"
-    mint-contract-address="0x32953d7ae37b05075b88c34e800ae80c1cb1b794" allowlist-url="" slug="singular"
-    refresh-interval="5000" view-on-transient="true"></tl-mint-page-1155> -->
-  <!-- <tl-snr-erc1155tl-raffle chain-id="8453" raffle-contract-address="0xE9D8123BF045158B2b7608Cc48A4562770246902"
-    refresh-interval="5000"></tl-snr-erc1155tl-raffle> -->
-
-  <!-- <tl-snr-currency chain-id="8453" contract-address="0xe08B3174D495E04491f9Dd8Ae3d684564A95710C"
-    refresh-interval="5000"></tl-snr-currency> -->
-
-  <!-- <tl-snr-erc1155tl chain-id="1" contract-address="0x78886Cfd6282D95295411400AF60E0dD62C23214"
-    input-contract-address="0x83a6a0690bc5a2fe17a9fed5d77eb9f6f0060735" input-token-id="1"
-    refresh-interval="5000"></tl-snr-erc1155tl>
-  <tl-snr-erc1155tl chain-id="1" contract-address="0x0Dd7D36D0f87Df56cDecDe5Ab252C85a38F05d2A"
-    input-contract-address="0x83a6a0690bc5a2fe17a9fed5d77eb9f6f0060735" input-token-id="1"
-    refresh-interval="5000"></tl-snr-erc1155tl> -->
-  <!-- <tl-snr-erc721tl chain-id="11155111" contract-address="0x0500B4570028ae9E521783828934825582187A8a"
-    input-contract-address="0x5d4edb94994a74169c88e86d27593063d9f72f98" input-token-id="1"
-    refresh-interval="5000"></tl-snr-erc721tl> -->
+  <tl-mint-page-1155 chain-id="84532" contract-address="0x281e394377948d7e2c53efdde99c6f79b5cd245a" token-id="1"
+    mint-contract-address="0x32953d7ae37b05075b88c34e800ae80c1cb1b794" allowlist-url="" slug=""
+    refresh-interval="6000"></tl-mint-page-1155>
 </body>
 
 </html>

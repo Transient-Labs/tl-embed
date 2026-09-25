@@ -18,7 +18,12 @@ export default tseslint.config(
       "react-refresh": reactRefresh,
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      // Keep the established Hooks checks while the newer React Compiler rules
+      // are adopted separately across the existing embeds.
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+      // Relay deliberately replaces SDK errors with collector-facing messages.
+      "preserve-caught-error": "off",
       "@typescript-eslint/ban-ts-comment": "warn",
       "@typescript-eslint/no-explicit-any": "warn",
       "react-refresh/only-export-components": [

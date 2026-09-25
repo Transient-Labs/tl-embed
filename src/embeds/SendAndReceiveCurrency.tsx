@@ -18,13 +18,12 @@ import { Component } from "@/components/Component";
 import { toast } from "sonner";
 import { triggerSNRCurrencyRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
-import { TransactingDialog } from "@/components/TransactingDialog";
 import Counter from "@/components/Counter";
 import {
   abbreviateAddress,
   chainIdToBlockExplorer,
   nftViewUrl,
-  toastError,
+  txToast,
 } from "@/lib/utils";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
@@ -171,6 +170,7 @@ const SendAndReceiveCurrencyComponent = ({
       }
     }
 
+    const tx = txToast();
     try {
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
@@ -189,17 +189,19 @@ const SendAndReceiveCurrencyComponent = ({
         chainId,
       });
 
+      tx.pending();
+
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
         chainId,
       });
 
-      setTimeout(() => setTransacting(false), 500);
+      setTransacting(false);
 
       if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
+        tx.error("Transaction reverted, please try again");
       } else {
-        toast.success("Transaction succeeded!");
+        tx.success("Transaction succeeded!");
         triggerSNRCurrencyRedemption({
           sender: address,
           chainId,
@@ -211,7 +213,7 @@ const SendAndReceiveCurrencyComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      toastError(e);
+      tx.error(e);
     }
   }
 
@@ -381,7 +383,6 @@ const SendAndReceiveCurrencyComponent = ({
           Connect Wallet
         </Button>
       )}
-      <TransactingDialog transacting={transacting} />
     </Wrapper>
   ) : null;
 };

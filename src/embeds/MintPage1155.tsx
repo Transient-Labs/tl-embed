@@ -1,7 +1,7 @@
 import { Component } from "@/components/Component";
 import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
-import { Caption, Paragraph, Title2 } from "@/components/ui/typography";
+import { Caption, Paragraph } from "@/components/ui/typography";
 import { web3Config } from "@/components/Web3Provider";
 import {
   getAllowlistInfo,
@@ -14,13 +14,20 @@ import {
   mintPageViewUrl,
   mintPhaseToText,
   nftViewUrl,
-  toastError,
+  txToast,
   uriToUrl,
 } from "@/lib/utils";
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Address, formatEther, isAddress, parseAbi } from "viem";
+import {
+  Address,
+  encodeFunctionData,
+  Hex,
+  parseAbi,
+  TransactionReceipt,
+  zeroAddress,
+} from "viem";
 import { useAccount } from "wagmi";
 import {
   readContract,
@@ -38,14 +45,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { SquareArrowUpRightIcon } from "lucide-react";
 import { triggerMint1155Event } from "@/lib/events";
 import { useModal } from "connectkit";
 import { Wrapper } from "@/components/Wrapper";
-import { TransactingDialog } from "@/components/TransactingDialog";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
+import { useCrossChainPayment } from "@/hooks/useCrossChainPayment";
+import { MintPriceBlock } from "@/components/mint/MintPriceBlock";
+import { PayOnSelect } from "@/components/mint/PayOnSelect";
+import { PendingPaymentNotice } from "@/components/mint/PendingPaymentNotice";
+import { GiftRecipient } from "@/components/mint/GiftRecipient";
+
+const PURCHASE_ABI = parseAbi([
+  "function purchase(address nftAddress, uint256 tokenId, address recipient, uint256 numberToMint, uint256 presaleNumberCanMint, bytes32[] calldata proof) external payable",
+]);
 
 const MintPage1155Component = ({
   chainId,
@@ -76,15 +90,15 @@ const MintPage1155Component = ({
     { tokenId: number; title: string; imageUri: string }[]
   >([]);
   const [allowlistInfo, setAllowlistInfo] = useState<AllowlistInfo | null>(
-    null
+    null,
   );
   const [merkleTree, setMerkleTree] = useState<StandardMerkleTree<
     string[]
   > | null>(null);
   const [recipientOverride, setRecipientOverride] = useState<Address | null>(
-    null
+    null,
   );
-  const [recipientDialogOpen, setRecipientDialogOpen] = useState(false);
+  const [giftRecipientInvalid, setGiftRecipientInvalid] = useState(false);
   const recipient = useMemo(() => {
     return recipientOverride || address;
   }, [recipientOverride, address]);
@@ -129,7 +143,12 @@ const MintPage1155Component = ({
         ],
       });
 
-      if (data[0].result && data[1].result && data[2].result) {
+      // Check status, not truthiness: NOT_CONFIGURED phase and a zero protocol fee are both 0
+      if (
+        data[0].status === "success" &&
+        data[1].status === "success" &&
+        data[2].status === "success"
+      ) {
         return {
           data: {
             ...data[0].result,
@@ -200,7 +219,7 @@ const MintPage1155Component = ({
       ) {
         const allowance = Math.max(
           Number(allowlistInfo.numCanMint - numMinted),
-          0
+          0,
         );
         return BigInt(allowance) > stack.data.supply
           ? Number(stack.data.supply)
@@ -208,7 +227,7 @@ const MintPage1155Component = ({
       } else if (stack.phase === StackPhase.PUBLIC_SALE) {
         const allowance = Math.max(
           Number(stack.data.allowance - BigInt(numMinted)),
-          0
+          0,
         );
         return BigInt(allowance) > stack.data.supply
           ? Number(stack.data.supply)
@@ -274,6 +293,7 @@ const MintPage1155Component = ({
 
   // Mint button disabled
   const mintButtonMessage = useMemo(() => {
+    if (giftRecipientInvalid) return "Enter a valid recipient address";
     if (stack) {
       if (recipient) {
         if (stack.phase === StackPhase.UPCOMING) {
@@ -295,15 +315,105 @@ const MintPage1155Component = ({
     } else {
       return "";
     }
-  }, [numCanMint, recipient, allowlistInfo, stack]);
+  }, [numCanMint, recipient, allowlistInfo, stack, giftRecipientInvalid]);
+
+  // Total value sent with the purchase
+  const mintValue = useMemo(() => {
+    if (!stack) return BigInt(0);
+    return BigInt(numToMint) * (price + stack.protocolFee);
+  }, [numToMint, price, stack]);
+
+  // Purchase args, null when the mint can't be submitted
+  const purchaseArgs = useMemo(() => {
+    if (!stack || !recipient || mintButtonMessage) return null;
+    if (stack.phase === StackPhase.PRESALE && !allowlistInfo) return null;
+
+    return [
+      contractAddress as Address,
+      BigInt(tokenId),
+      recipient,
+      BigInt(numToMint),
+      stack.phase === StackPhase.PRESALE
+        ? allowlistInfo!.numCanMint
+        : BigInt(0),
+      (stack.phase === StackPhase.PRESALE ? allowlistInfo!.proof : []) as Hex[],
+    ] as const;
+  }, [
+    stack,
+    recipient,
+    mintButtonMessage,
+    allowlistInfo,
+    contractAddress,
+    tokenId,
+    numToMint,
+  ]);
+
+  const purchaseCalldata = useMemo(() => {
+    if (!purchaseArgs) return null;
+    return encodeFunctionData({
+      abi: PURCHASE_ABI,
+      functionName: "purchase",
+      args: purchaseArgs,
+    });
+  }, [purchaseArgs]);
+
+  // Cross-chain payment (paid ETH drops only)
+  const crossChainEnabled =
+    !!stack &&
+    stack.data.currencyAddress === zeroAddress &&
+    mintValue > BigInt(0) &&
+    [StackPhase.UPCOMING, StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(
+      stack.phase,
+    );
+  const {
+    payChains,
+    balances,
+    loadBalances,
+    payChainId,
+    setPayChainId,
+    isCrossChain,
+    quote,
+    quoteLoading,
+    quoteError,
+    totalCost,
+    ethUsd,
+    pendingRequestUrl,
+    executeCrossChain,
+  } = useCrossChainPayment({
+    destinationChainId: chainId,
+    enabled: crossChainEnabled,
+    mintContractAddress,
+    calldata: purchaseCalldata,
+    value: mintValue,
+    onPendingSettled: ({ outcome, sender }) => {
+      if (outcome === "success") {
+        toast.success("Your mint completed!");
+        triggerMint1155Event({
+          sender,
+          chainId,
+          contractAddress: contractAddress as Address,
+          tokenId,
+        });
+        refetchStack();
+      } else if (outcome === "refund") {
+        toast.info("Your mint failed and your ETH was refunded");
+      } else {
+        toast.error(
+          "Your mint failed and could not be refunded automatically, please contact support",
+        );
+      }
+    },
+  });
 
   // Mint
   async function mint() {
     if (!address) return;
     if (!recipient) return;
     if (!stack) return;
+    if (!purchaseArgs) return;
+    if (pendingRequestUrl) return;
 
-    if (currentChainId !== chainId) {
+    if (!isCrossChain && currentChainId !== chainId) {
       try {
         await switchChain(web3Config, { chainId });
       } catch {
@@ -311,43 +421,40 @@ const MintPage1155Component = ({
       }
     }
 
+    const tx = txToast();
     try {
       setTransacting(true);
-      const txHash = await writeContract(web3Config, {
-        address: mintContractAddress as Address,
-        abi: parseAbi([
-          "function purchase(address nftAddress, uint256 tokenId, address recipient, uint256 numberToMint, uint256 presaleNumberCanMint, bytes32[] calldata proof) external payable",
-        ]),
-        functionName: "purchase",
-        value: BigInt(numToMint) * (price + stack.protocolFee),
-        args: [
-          contractAddress as Address,
-          BigInt(tokenId),
-          recipient,
-          BigInt(numToMint),
-          stack.phase === StackPhase.PRESALE
-            ? allowlistInfo!.numCanMint
-            : BigInt(0),
-          (stack.phase === StackPhase.PRESALE
-            ? allowlistInfo!.proof
-            : []) as `0x${string}`[],
-        ],
-        chainId,
-      });
 
-      const { status } = await waitForTransactionReceipt(web3Config, {
-        hash: txHash,
-        chainId,
-      });
+      // null when a cross-chain mint succeeded but its receipt couldn't be fetched
+      let receipt: TransactionReceipt | null;
+      if (isCrossChain) {
+        receipt = await executeCrossChain(tx.pending);
+      } else {
+        const txHash = await writeContract(web3Config, {
+          address: mintContractAddress as Address,
+          abi: PURCHASE_ABI,
+          functionName: "purchase",
+          value: mintValue,
+          args: purchaseArgs,
+          chainId,
+        });
 
-      if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
-        setTimeout(() => setTransacting(false), 500);
+        tx.pending();
+
+        receipt = await waitForTransactionReceipt(web3Config, {
+          hash: txHash,
+          chainId,
+        });
+      }
+
+      if (receipt?.status === "reverted") {
+        tx.error("Transaction reverted, please try again");
+        setTransacting(false);
         return;
       }
 
       // Success
-      toast.success("Transaction successful!");
+      tx.success("Transaction successful!");
       setNumToMint(1);
       triggerMint1155Event({
         sender: address,
@@ -357,7 +464,7 @@ const MintPage1155Component = ({
       });
       refetchStack();
 
-      // close transaction modal and open success modal
+      // open success modal
       setTransacting(false);
       setSuccessDialogOpen(true);
 
@@ -392,11 +499,26 @@ const MintPage1155Component = ({
       setMintedTokens([...tokenData]);
     } catch (e) {
       setTransacting(false);
-      toastError(e);
+      tx.error(e);
     }
   }
 
-  return stack && stack.phase !== StackPhase.NOT_CONFIGURED ? (
+  // Chain the drop lives on
+  const chainName = web3Config.chains.find(
+    (chain) => chain.id === chainId,
+  )?.name;
+
+  if (stack?.phase === StackPhase.NOT_CONFIGURED) {
+    return (
+      <Wrapper className="tl-mint-root">
+        <Caption className="text-muted-foreground text-center tl-mint-not-configured-text">
+          Sale not yet configured
+        </Caption>
+      </Wrapper>
+    );
+  }
+
+  return stack ? (
     <>
       {/* Info Section */}
       <Wrapper className="gap-y-8 tl-mint-root">
@@ -416,34 +538,26 @@ const MintPage1155Component = ({
           </Caption>
         </div>
         {/* Middle Section */}
-        <div className="flex justify-between items-center tl-mint-middle-section">
-          <div className="flex flex-col gap-y-2 tl-mint-middle-left-section">
-            {[StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(
-              stack.phase
-            ) && (
-              <Caption className="tl-mint-allowance-caption">
+        <div className="flex flex-col gap-y-6 sm:flex-row sm:justify-between sm:items-start sm:gap-x-4 tl-mint-middle-section">
+          <MintPriceBlock
+            label={stack.phase === StackPhase.ENDED ? "Sale price:" : "Price:"}
+            price={BigInt(Math.max(numToMint, 1)) * price}
+            protocolFee={
+              [StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(stack.phase)
+                ? BigInt(Math.max(numToMint, 1)) * stack.protocolFee
+                : null
+            }
+            ethUsd={ethUsd}
+          />
+          {[StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(
+            stack.phase,
+          ) && (
+            <div className="flex flex-col gap-y-2 items-stretch sm:items-end tl-mint-middle-right-section">
+              <Caption className="uppercase text-muted-foreground tl-mint-allowance-caption">
                 Allowance: {numCanMint}
               </Caption>
-            )}
-            {[StackPhase.ENDED].includes(stack.phase) && (
-              <Caption className="tl-mint-price-caption">Sale price:</Caption>
-            )}
-            <Title2 className="tl-mint-price">
-              {formatEther(BigInt(Math.max(numToMint, 1)) * price)} ETH
-            </Title2>
-            {[StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(
-              stack.phase
-            ) && (
-              <Caption className="text-muted-foreground tl-mint-protocol-fee-caption">
-                + {formatEther(stack.protocolFee)} ETH mint fee
-              </Caption>
-            )}
-          </div>
-          {[StackPhase.PRESALE, StackPhase.PUBLIC_SALE].includes(
-            stack.phase
-          ) && (
-            <div className="flex flex-col gap-y-2 tl-mint-middle-right-section">
               <Counter
+                fullWidthOnMobile
                 count={numToMint}
                 min={1}
                 max={numCanMint}
@@ -464,11 +578,38 @@ const MintPage1155Component = ({
           StackPhase.PRESALE,
           StackPhase.PUBLIC_SALE,
         ].includes(stack.phase) && (
-          <div className="flex flex-col gap-y-2 tl-mint-bottom-section">
+          <div className="flex flex-col gap-y-4 tl-mint-bottom-section">
+            {crossChainEnabled && (
+              <PayOnSelect
+                chains={payChains}
+                balances={balances}
+                onOpen={loadBalances}
+                payChainId={payChainId}
+                onPayChainChange={setPayChainId}
+                destinationChainId={chainId}
+                isCrossChain={isCrossChain}
+                quote={quote}
+                quoteLoading={quoteLoading}
+                quoteError={quoteError}
+                disabled={transacting}
+              />
+            )}
+            <GiftRecipient
+              onRecipientChange={(address, invalid) => {
+                setRecipientOverride(address);
+                setGiftRecipientInvalid(invalid);
+              }}
+            />
             {address ? (
               <Button
-                disabled={!!mintButtonMessage}
-                className="tl-mint-button"
+                disabled={
+                  transacting ||
+                  !!mintButtonMessage ||
+                  !!pendingRequestUrl ||
+                  (isCrossChain &&
+                    (quoteLoading || !!quoteError || totalCost === null))
+                }
+                className="h-12 uppercase tl-mint-button"
                 onClick={mint}
               >
                 Mint
@@ -478,83 +619,30 @@ const MintPage1155Component = ({
                 onClick={() => {
                   openCkModal(true);
                 }}
-                className="tl-mint-connect-button"
+                className="h-12 uppercase tl-mint-connect-button"
               >
                 Connect Wallet
               </Button>
             )}
             {recipient && (
-              <div className="flex justify-start gap-x-4 items-center tl-mint-recipient-section">
-                <Caption className="text-accent-foreground tl-mint-recipient-display">
-                  Minting for {abbreviateAddress(recipient)}
+              <div className="flex justify-start items-center tl-mint-recipient-section">
+                <Caption className="text-[10px] uppercase text-muted-foreground tl-mint-recipient-display">
+                  You are minting to {abbreviateAddress(recipient)}
+                  {chainName && ` on ${chainName}`}
                 </Caption>
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="w-fit px-0 py-0 text-xs text-accent-foreground font-bold tl-mint-to-other-button"
-                  onClick={() => setRecipientDialogOpen(true)}
-                >
-                  Change
-                </Button>
               </div>
             )}
-            {mintButtonMessage && (
-              <Caption className="text-destructive text-center mt-2 tl-mint-disabled-text">
-                {mintButtonMessage}
-              </Caption>
+            {pendingRequestUrl ? (
+              <PendingPaymentNotice url={pendingRequestUrl} />
+            ) : (
+              mintButtonMessage && (
+                <Caption className="text-destructive text-center tl-mint-disabled-text">
+                  {mintButtonMessage}
+                </Caption>
+              )
             )}
           </div>
         )}
-        {/* Recipient dialog */}
-        <Dialog
-          open={recipientDialogOpen}
-          onOpenChange={setRecipientDialogOpen}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Mint For Another Wallet</DialogTitle>
-            </DialogHeader>
-            <div className="flex flex-col gap-y-4 tl-mint-recipient-dialog">
-              <Input
-                type="text"
-                id="other-recipient-input"
-                placeholder="0x..."
-                className="tl-mint-recipient-input"
-              />
-              <Button
-                className="w-fit tl-mint-save-recipient"
-                onClick={() => {
-                  const recipientAddress = (
-                    document.getElementById(
-                      "other-recipient-input"
-                    ) as HTMLInputElement
-                  ).value;
-
-                  if (!recipientAddress) {
-                    toast.error("Please enter a recipient address");
-                    return;
-                  }
-                  if (!isAddress(recipientAddress.toLowerCase())) {
-                    toast.error("Invalid recipient address");
-                    return;
-                  }
-
-                  toast.success(
-                    `${abbreviateAddress(
-                      recipientAddress
-                    )} is the new recipient`
-                  );
-                  setRecipientOverride(recipientAddress as Address);
-                  setRecipientDialogOpen(false);
-                }}
-              >
-                Save Recipient
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-        {/* Transaction dialog */}
-        <TransactingDialog transacting={transacting} />
         {/* Success dialog */}
         <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
           <DialogContent className="max-h-[calc(100vh-2rem)] overflow-auto tl-mint-success-dialog-root">
@@ -611,10 +699,10 @@ const MintPage1155Component = ({
             stack.phase === StackPhase.UPCOMING
               ? "Mint opens in"
               : stack.phase === StackPhase.PRESALE
-              ? "Presale ends in"
-              : stack.phase === StackPhase.PUBLIC_SALE
-              ? "Sale ends in"
-              : ""
+                ? "Presale ends in"
+                : stack.phase === StackPhase.PUBLIC_SALE
+                  ? "Sale ends in"
+                  : ""
           }
           endTime={countdownTimestamp}
         />

@@ -23,8 +23,7 @@ import {
   triggerSNRERC1155TLRaffleEntry,
 } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
-import { TransactingDialog } from "@/components/TransactingDialog";
-import { nftViewUrl, toastError } from "@/lib/utils";
+import { nftViewUrl, txToast } from "@/lib/utils";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
 
@@ -206,6 +205,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
       }
     }
 
+    const tx = txToast();
     try {
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
@@ -224,17 +224,19 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
         chainId,
       });
 
+      tx.pending();
+
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
         chainId,
       });
 
-      setTimeout(() => setTransacting(false), 500);
+      setTransacting(false);
 
       if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
+        tx.error("Transaction reverted, please try again");
       } else {
-        toast.success("You have entered the raffle!");
+        tx.success("You have entered the raffle!");
         triggerSNRERC1155TLRaffleEntry({
           sender: address,
           chainId,
@@ -244,7 +246,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      toastError(e);
+      tx.error(e);
     }
   }
 
@@ -261,6 +263,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
       }
     }
 
+    const tx = txToast();
     try {
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
@@ -271,17 +274,19 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
         chainId,
       });
 
+      tx.pending();
+
       const { status } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
         chainId,
       });
 
-      setTimeout(() => setTransacting(false), 500);
+      setTransacting(false);
 
       if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
+        tx.error("Transaction reverted, please try again");
       } else {
-        toast.success("Transaction successful!");
+        tx.success("Transaction successful!");
         triggerSNRERC1155TLRaffleClaim({
           sender: address,
           chainId,
@@ -292,7 +297,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
       }
     } catch (e) {
       setTransacting(false);
-      toastError(e);
+      tx.error(e);
     }
   }
 
@@ -484,7 +489,6 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
             Connect Wallet
           </Button>
         )}
-        <TransactingDialog transacting={transacting} />
       </Wrapper>
       {["NOT OPEN", "ENTRY PERIOD"].includes(raffleState) &&
         countdownTimestamp && (

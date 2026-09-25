@@ -10,7 +10,7 @@ export const Wrapper = ({
 }) => (
   <div
     className={cn(
-      "p-4 border-(length:--border-width) border-border rounded-lg w-full sm:w-96 max-w-full bg-background flex flex-col gap-y-4 tl-wrapper",
+      "p-4 border-(length:--border-width) border-border rounded-lg w-full sm:w-[28rem] max-w-full bg-background flex flex-col gap-y-4 tl-wrapper",
       className
     )}
   >

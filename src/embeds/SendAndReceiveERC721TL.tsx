@@ -20,9 +20,8 @@ import { toast } from "sonner";
 import { ERC721_TRANSFER } from "@/lib/constants";
 import { triggerSNRERC721TLRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
-import { TransactingDialog } from "@/components/TransactingDialog";
 import Counter from "@/components/Counter";
-import { nftViewUrl, toastError, uriToUrl } from "@/lib/utils";
+import { nftViewUrl, txToast, uriToUrl } from "@/lib/utils";
 import { CountdownTimer } from "@/components/Countdown";
 import {
   Dialog,
@@ -178,6 +177,7 @@ const SendAndReceiveERC721TLComponent = ({
       }
     }
 
+    const tx = txToast();
     try {
       setTransacting(true);
       const txHash = await writeContract(web3Config, {
@@ -196,19 +196,21 @@ const SendAndReceiveERC721TLComponent = ({
         chainId,
       });
 
+      tx.pending();
+
       const { status, logs } = await waitForTransactionReceipt(web3Config, {
         hash: txHash,
         chainId,
       });
 
       if (status === "reverted") {
-        toast.error("Transaction reverted, please try again");
-        setTimeout(() => setTransacting(false), 500);
+        tx.error("Transaction reverted, please try again");
+        setTransacting(false);
         return;
       }
 
       // Success
-      toast.success("Transaction succeeded!");
+      tx.success("Transaction succeeded!");
       triggerSNRERC721TLRedemption({
         sender: address,
         chainId,
@@ -219,7 +221,7 @@ const SendAndReceiveERC721TLComponent = ({
       refetchAll();
       setNumRedemptions(1);
 
-      // close transaction modal and open success modal
+      // open success modal
       setTransacting(false);
       setSuccessDialogOpen(true);
 
@@ -265,7 +267,7 @@ const SendAndReceiveERC721TLComponent = ({
       setMintedTokens([...tokenData]);
     } catch (e) {
       setTransacting(false);
-      toastError(e);
+      tx.error(e);
     }
   }
 
@@ -420,7 +422,6 @@ const SendAndReceiveERC721TLComponent = ({
             Connect Wallet
           </Button>
         )}
-        <TransactingDialog transacting={transacting} />
         {/* Success dialog */}
         <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
           <DialogContent className="max-h-[calc(100vh-2rem)] overflow-auto tl-snr-success-dialog-root">
