@@ -7,6 +7,8 @@ export interface RpcUrls {
   baseSepolia?: string;
   arbitrumSepolia?: string;
   shapeSepolia?: string;
+  robinhood?: string;
+  robinhoodTestnet?: string;
 }
 
 export interface TLConfig {

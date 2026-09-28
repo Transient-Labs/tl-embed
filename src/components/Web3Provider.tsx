@@ -8,6 +8,8 @@ import {
   baseSepolia,
   arbitrumSepolia,
   shapeSepolia,
+  robinhood,
+  robinhoodTestnet,
 } from "wagmi/chains";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ConnectKitProvider, getDefaultConfig } from "connectkit";
@@ -39,14 +41,19 @@ export const rpcUrls: Record<number, string> = {
   [arbitrumSepolia.id]:
     config?.rpcUrls?.arbitrumSepolia ||
     "https://arbitrum-sepolia-rpc.publicnode.com",
+  [robinhood.id]:
+    config?.rpcUrls?.robinhood || "https://robinhood-rpc.publicnode.com",
+  [robinhoodTestnet.id]:
+    config?.rpcUrls?.robinhoodTestnet ||
+    "https://robinhood-sepolia-rpc.publicnode.com",
 };
 
 export const web3Config = createConfig(
   getDefaultConfig({
     // Your dApps chains
     chains: isTestnetMode
-      ? [sepolia, shapeSepolia, baseSepolia, arbitrumSepolia]
-      : [mainnet, shape, base, arbitrum],
+      ? [sepolia, shapeSepolia, baseSepolia, arbitrumSepolia, robinhoodTestnet]
+      : [mainnet, shape, base, arbitrum, robinhood],
     transports: {
       [mainnet.id]: http(rpcUrls[mainnet.id]),
       [sepolia.id]: http(rpcUrls[sepolia.id]),
@@ -56,6 +63,8 @@ export const web3Config = createConfig(
       [baseSepolia.id]: http(rpcUrls[baseSepolia.id]),
       [arbitrum.id]: http(rpcUrls[arbitrum.id]),
       [arbitrumSepolia.id]: http(rpcUrls[arbitrumSepolia.id]),
+      [robinhood.id]: http(rpcUrls[robinhood.id]),
+      [robinhoodTestnet.id]: http(rpcUrls[robinhoodTestnet.id]),
     },
 
     // Required API Keys

@@ -50,11 +50,13 @@ flow.
         shape: "",          // defaults to https://mainnet.shape.network
         base: "",           // defaults to https://base-rpc.publicnode.com
         arbitrum: "",       // defaults to https://arbitrum-one-rpc.publicnode.com
+        robinhood: "",      // defaults to https://robinhood-rpc.publicnode.com
         // Testnets (used when testnet: true)
         sepolia: "",        // defaults to https://ethereum-sepolia-rpc.publicnode.com
         shapeSepolia: "",   // defaults to https://sepolia.shape.network
         baseSepolia: "",    // defaults to https://base-sepolia-rpc.publicnode.com
-        arbitrumSepolia: "" // defaults to https://arbitrum-sepolia-rpc.publicnode.com
+        arbitrumSepolia: "", // defaults to https://arbitrum-sepolia-rpc.publicnode.com
+        robinhoodTestnet: "" // defaults to https://robinhood-sepolia-rpc.publicnode.com
       }
     }
   </script>
@@ -170,7 +172,7 @@ values.
 #### Cross-chain minting
 
 Both mint pages let collectors pay with ETH from any supported chain (Ethereum,
-Base, Arbitrum, Shape, or their testnets in testnet mode) using
+Base, Arbitrum, Shape, Robinhood Chain, or their testnets in testnet mode) using
 [Relay](https://relay.link). No extra attributes or API keys are needed.
 
 - **Pay on selector.** Collectors pick the chain they want to pay from. The list

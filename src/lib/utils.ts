@@ -15,7 +15,7 @@ export function abbreviateAddress(address?: string): string {
 }
 
 export function isMainnetChain(chainId: number): boolean {
-  return [1, 360, 8453, 42161].includes(chainId);
+  return [1, 360, 8453, 42161, 4663].includes(chainId);
 }
 
 export function chainIdToName(chainId: number): string {
@@ -36,6 +36,10 @@ export function chainIdToName(chainId: number): string {
       return "arbitrum";
     case 421614:
       return "arbitrum-sepolia";
+    case 4663:
+      return "robinhood";
+    case 46630:
+      return "robinhood-testnet";
     default:
       return "unknown";
   }
@@ -59,6 +63,10 @@ export function chainIdToBlockExplorer(chainId: number): string {
       return "https://arbiscan.io";
     case 421614:
       return "https://sepolia.arbiscan.io";
+    case 4663:
+      return "https://robin.etherscan.io";
+    case 46630:
+      return "https://explorer.testnet.chain.robinhood.com";
     default:
       return "";
   }
