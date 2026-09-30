@@ -23,6 +23,10 @@ import {
 } from "@/lib/events";
 import { Address, WalletStatus } from "@/lib/types";
 import { queryClient } from "@/lib/queryClient";
+import {
+  clearWalletConnectDeepLink,
+  syncWalletConnectDeepLink,
+} from "@/lib/walletConnectDeepLink";
 
 // RPC URL for each chain
 export const rpcUrls: Record<number, string> = {
@@ -131,9 +135,9 @@ const registerWalletStatusWatcher = (sendWalletEvents?: boolean) => {
   const hadWalletEventSenders = walletEventSenderCount > 0;
   if (sendWalletEvents) walletEventSenderCount += 1;
 
-  const changed = setWalletStatus(
-    walletStatusFromAccount(getAccount(web3Config)),
-  );
+  const account = getAccount(web3Config);
+  const changed = setWalletStatus(walletStatusFromAccount(account));
+  void syncWalletConnectDeepLink(account);
 
   if (
     sendWalletEvents &&
@@ -147,8 +151,13 @@ const registerWalletStatusWatcher = (sendWalletEvents?: boolean) => {
 
   if (!unwatchWalletAccount) {
     unwatchWalletAccount = watchAccount(web3Config, {
-      onChange: (account) => {
+      onChange: (account, prevAccount) => {
         setWalletStatus(walletStatusFromAccount(account));
+        if (prevAccount.isConnected && !account.isConnected) {
+          clearWalletConnectDeepLink();
+        } else {
+          void syncWalletConnectDeepLink(account);
+        }
       },
     });
   }
