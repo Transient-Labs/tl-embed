@@ -78,6 +78,13 @@ export const web3Config = createConfig(
     appName: config?.appName || "",
     appDescription: config?.appDescription || "",
     enableAaveAccount: false,
+
+    // Coinbase Wallet SDK injects a Coinbase analytics script unless telemetry
+    // is explicitly disabled, so always turn it off.
+    coinbaseWalletPreference: {
+      options: "all",
+      telemetry: false,
+    },
   }),
 );
 
