@@ -2,7 +2,6 @@ import { Component } from "@/components/Component";
 import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
 import { Caption, Paragraph } from "@/components/ui/typography";
-import { web3Config } from "@/components/Web3Provider";
 import {
   getAllowlistInfo,
   getAllowlistMerkleTree,
@@ -28,7 +27,7 @@ import {
   TransactionReceipt,
   zeroAddress,
 } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useConfig } from "wagmi";
 import {
   readContract,
   readContracts,
@@ -48,7 +47,7 @@ import {
 import { SquareArrowUpRightIcon } from "lucide-react";
 import { ERC721_TRANSFER } from "@/lib/constants";
 import { triggerMint721Event } from "@/lib/events";
-import { useModal } from "connectkit";
+import { useConnectModal } from "@/components/TLContext";
 import { Wrapper } from "@/components/Wrapper";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
@@ -85,8 +84,9 @@ const MintPage721Component = ({
   refreshInterval: number;
   viewOnTransient: boolean;
 }) => {
+  const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
-  const { setOpen: openCkModal } = useModal();
+  const openConnectModal = useConnectModal();
   const [numToMint, setNumToMint] = useState(1);
   const [numMinted, setNumMinted] = useState(BigInt(0));
   const [transacting, setTransacting] = useState(false);
@@ -672,7 +672,7 @@ const MintPage721Component = ({
             ) : (
               <Button
                 onClick={() => {
-                  openCkModal(true);
+                  openConnectModal();
                 }}
                 className="h-12 uppercase tl-mint-connect-button"
               >

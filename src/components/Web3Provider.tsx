@@ -11,10 +11,9 @@ import {
   robinhood,
   robinhoodTestnet,
 } from "wagmi/chains";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { ConnectKitProvider, getDefaultConfig } from "connectkit";
-import { config, isTestnetMode } from "@/lib/constants";
-import { ReactNode, useEffect } from "react";
+import { ConnectKitProvider, getDefaultConfig, useModal } from "connectkit";
+import { getConfig, isTestnetMode } from "@/lib/constants";
+import { ReactNode, useEffect, useMemo } from "react";
 import { getAccount, watchAccount } from "wagmi/actions";
 import {
   triggerWalletConnectEvent,
@@ -22,71 +21,60 @@ import {
   triggerWalletStatusChangeEvent,
 } from "@/lib/events";
 import { Address, WalletStatus } from "@/lib/types";
-import { queryClient } from "@/lib/queryClient";
+import { getRpcUrl } from "@/lib/rpcUrls";
+import { TLContext } from "./TLContext";
 import {
   clearWalletConnectDeepLink,
   syncWalletConnectDeepLink,
 } from "@/lib/walletConnectDeepLink";
 
-// RPC URL for each chain
-export const rpcUrls: Record<number, string> = {
-  [mainnet.id]:
-    config?.rpcUrls?.ethereum || "https://ethereum-rpc.publicnode.com",
-  [sepolia.id]:
-    config?.rpcUrls?.sepolia || "https://ethereum-sepolia-rpc.publicnode.com",
-  [shape.id]: config?.rpcUrls?.shape || "https://mainnet.shape.network",
-  [shapeSepolia.id]:
-    config?.rpcUrls?.shapeSepolia || "https://sepolia.shape.network",
-  [base.id]: config?.rpcUrls?.base || "https://base-rpc.publicnode.com",
-  [baseSepolia.id]:
-    config?.rpcUrls?.baseSepolia || "https://base-sepolia-rpc.publicnode.com",
-  [arbitrum.id]:
-    config?.rpcUrls?.arbitrum || "https://arbitrum-one-rpc.publicnode.com",
-  [arbitrumSepolia.id]:
-    config?.rpcUrls?.arbitrumSepolia ||
-    "https://arbitrum-sepolia-rpc.publicnode.com",
-  [robinhood.id]:
-    config?.rpcUrls?.robinhood || "https://robinhood-rpc.publicnode.com",
-  [robinhoodTestnet.id]:
-    config?.rpcUrls?.robinhoodTestnet ||
-    "https://robinhood-sepolia-rpc.publicnode.com",
+const createWeb3Config = () => {
+  const config = getConfig();
+  return createConfig(
+    getDefaultConfig({
+      // Your dApps chains
+      chains: isTestnetMode()
+        ? [sepolia, shapeSepolia, baseSepolia, arbitrumSepolia, robinhoodTestnet]
+        : [mainnet, shape, base, arbitrum, robinhood],
+      transports: {
+        [mainnet.id]: http(getRpcUrl(mainnet.id)),
+        [sepolia.id]: http(getRpcUrl(sepolia.id)),
+        [shape.id]: http(getRpcUrl(shape.id)),
+        [shapeSepolia.id]: http(getRpcUrl(shapeSepolia.id)),
+        [base.id]: http(getRpcUrl(base.id)),
+        [baseSepolia.id]: http(getRpcUrl(baseSepolia.id)),
+        [arbitrum.id]: http(getRpcUrl(arbitrum.id)),
+        [arbitrumSepolia.id]: http(getRpcUrl(arbitrumSepolia.id)),
+        [robinhood.id]: http(getRpcUrl(robinhood.id)),
+        [robinhoodTestnet.id]: http(getRpcUrl(robinhoodTestnet.id)),
+      },
+
+      // Required API Keys
+      walletConnectProjectId: config?.walletConnectProjectId || "",
+
+      // Required App Info
+      appName: config?.appName || "",
+      appDescription: config?.appDescription || "",
+      enableAaveAccount: false,
+
+      // Coinbase Wallet SDK injects a Coinbase analytics script unless telemetry
+      // is explicitly disabled, so always turn it off.
+      coinbaseWalletPreference: {
+        options: "all",
+        telemetry: false,
+      },
+    }),
+  );
 };
 
-export const web3Config = createConfig(
-  getDefaultConfig({
-    // Your dApps chains
-    chains: isTestnetMode
-      ? [sepolia, shapeSepolia, baseSepolia, arbitrumSepolia, robinhoodTestnet]
-      : [mainnet, shape, base, arbitrum, robinhood],
-    transports: {
-      [mainnet.id]: http(rpcUrls[mainnet.id]),
-      [sepolia.id]: http(rpcUrls[sepolia.id]),
-      [shape.id]: http(rpcUrls[shape.id]),
-      [shapeSepolia.id]: http(rpcUrls[shapeSepolia.id]),
-      [base.id]: http(rpcUrls[base.id]),
-      [baseSepolia.id]: http(rpcUrls[baseSepolia.id]),
-      [arbitrum.id]: http(rpcUrls[arbitrum.id]),
-      [arbitrumSepolia.id]: http(rpcUrls[arbitrumSepolia.id]),
-      [robinhood.id]: http(rpcUrls[robinhood.id]),
-      [robinhoodTestnet.id]: http(rpcUrls[robinhoodTestnet.id]),
-    },
+// Standalone wagmi config, created on first use so importing this module has no side effects.
+// Inside a host app the host's config is used instead (see Component).
+let web3Config: ReturnType<typeof createWeb3Config> | undefined;
 
-    // Required API Keys
-    walletConnectProjectId: config?.walletConnectProjectId || "",
-
-    // Required App Info
-    appName: config?.appName || "",
-    appDescription: config?.appDescription || "",
-    enableAaveAccount: false,
-
-    // Coinbase Wallet SDK injects a Coinbase analytics script unless telemetry
-    // is explicitly disabled, so always turn it off.
-    coinbaseWalletPreference: {
-      options: "all",
-      telemetry: false,
-    },
-  }),
-);
+export function getWeb3Config() {
+  web3Config ??= createWeb3Config();
+  return web3Config;
+}
 
 let activeWalletStatusWatchers = 0;
 let walletEventSenderCount = 0;
@@ -142,7 +130,7 @@ const registerWalletStatusWatcher = (sendWalletEvents?: boolean) => {
   const hadWalletEventSenders = walletEventSenderCount > 0;
   if (sendWalletEvents) walletEventSenderCount += 1;
 
-  const account = getAccount(web3Config);
+  const account = getAccount(getWeb3Config());
   const changed = setWalletStatus(walletStatusFromAccount(account));
   void syncWalletConnectDeepLink(account);
 
@@ -157,7 +145,7 @@ const registerWalletStatusWatcher = (sendWalletEvents?: boolean) => {
   }
 
   if (!unwatchWalletAccount) {
-    unwatchWalletAccount = watchAccount(web3Config, {
+    unwatchWalletAccount = watchAccount(getWeb3Config(), {
       onChange: (account, prevAccount) => {
         setWalletStatus(walletStatusFromAccount(account));
         if (prevAccount.isConnected && !account.isConnected) {
@@ -182,9 +170,9 @@ const registerWalletStatusWatcher = (sendWalletEvents?: boolean) => {
   };
 };
 
-const connectKitProps = {
+const connectKitProps = () => ({
   theme: "default" as any,
-  mode: config?.mode,
+  mode: getConfig()?.mode,
   customTheme: {
     "--ck-font-family": "var(--body-font)",
     "--ck-border-radius": "var(--radius)",
@@ -218,6 +206,18 @@ const connectKitProps = {
       </>
     ),
   },
+});
+
+// Exposes ConnectKit's modal to the embeds through the same context a host app uses
+const ConnectKitModalBridge = ({ children }: { children: ReactNode }) => {
+  const { setOpen } = useModal();
+  return (
+    <TLContext.Provider
+      value={{ openConnectModal: () => setOpen(true), renderToaster: true }}
+    >
+      {children}
+    </TLContext.Provider>
+  );
 };
 
 export const Web3Provider = ({
@@ -232,11 +232,13 @@ export const Web3Provider = ({
     [sendWalletEvents],
   );
 
+  const ckProps = useMemo(connectKitProps, []);
+
   return (
-    <WagmiProvider config={web3Config}>
-      <QueryClientProvider client={queryClient}>
-        <ConnectKitProvider {...connectKitProps}>{children}</ConnectKitProvider>
-      </QueryClientProvider>
+    <WagmiProvider config={getWeb3Config()}>
+      <ConnectKitProvider {...ckProps}>
+        <ConnectKitModalBridge>{children}</ConnectKitModalBridge>
+      </ConnectKitProvider>
     </WagmiProvider>
   );
 };

@@ -73,7 +73,7 @@ export function chainIdToBlockExplorer(chainId: number): string {
 }
 
 export function getTransientOrigin(): string {
-  return isTestnetMode ? "https://dev.transient.xyz" : "https://transient.xyz";
+  return isTestnetMode() ? "https://dev.transient.xyz" : "https://transient.xyz";
 }
 
 export function transientMintUrl(slug: string): string {
@@ -127,7 +127,7 @@ export function nftViewUrl({
   viewOnTransient?: boolean;
   openSeaRoute?: "assets" | "item";
 }): string {
-  if (isTestnetMode || viewOnTransient) {
+  if (isTestnetMode() || viewOnTransient) {
     return transientNftUrl(chainId, contractAddress, tokenId);
   }
 
@@ -137,7 +137,7 @@ export function nftViewUrl({
 }
 
 export function marketplaceName(viewOnTransient = false): "Transient" | "OpenSea" {
-  return isTestnetMode || viewOnTransient ? "Transient" : "OpenSea";
+  return isTestnetMode() || viewOnTransient ? "Transient" : "OpenSea";
 }
 
 export function mintPageViewUrl({
@@ -151,7 +151,7 @@ export function mintPageViewUrl({
   slug?: string;
   viewOnTransient?: boolean;
 }): string {
-  if ((isTestnetMode || viewOnTransient) && slug) {
+  if ((isTestnetMode() || viewOnTransient) && slug) {
     return transientMintUrl(slug);
   }
 

@@ -1,5 +1,7 @@
 import "./index.css";
 import r2wc from "@r2wc/react-to-web-component";
+import { setStandaloneProvider } from "./components/standaloneProvider.ts";
+import { Web3Provider } from "./components/Web3Provider.tsx";
 import { ConnectButton } from "./embeds/ConnectButton.tsx";
 import { Auction } from "./embeds/Auction.tsx";
 import { MintPage721 } from "./embeds/MintPage721.tsx";
@@ -9,6 +11,9 @@ import { SendAndReceiveCurrency } from "./embeds/SendAndReceiveCurrency.tsx";
 import { MintPage1155 } from "./embeds/MintPage1155.tsx";
 import { SendAndReceiveERC1155TL } from "./embeds/SendAndReceiveERC1155TL.tsx";
 import { SendAndReceiveERC721TL } from "./embeds/SendAndReceiveERC721TL.tsx";
+
+// Web components always run standalone with their own wallet setup
+setStandaloneProvider(Web3Provider);
 
 const WebConnectButton = r2wc(ConnectButton, {
   props: {

@@ -1,9 +1,8 @@
 import { Button } from "@/components/ui/button";
-import { web3Config } from "@/components/Web3Provider";
-import { useModal } from "connectkit";
+import { useConnectModal } from "@/components/TLContext";
 import { toast } from "sonner";
 import { encodeAbiParameters, keccak256 } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useConfig } from "wagmi";
 import { getBlockNumber, signMessage, switchChain } from "wagmi/actions";
 import { createSiweMessage } from "viem/siwe";
 import { isMainnetChain, toastError } from "@/lib/utils";
@@ -21,8 +20,9 @@ const SignInWithEthereumComponent = ({
   termsUrl: string;
   nonceSource?: string;
 }) => {
+  const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
-  const { setOpen: openCkModal } = useModal();
+  const openConnectModal = useConnectModal();
 
   async function signIn() {
     try {
@@ -120,7 +120,7 @@ const SignInWithEthereumComponent = ({
   ) : (
     <Button
       variant="outline"
-      onClick={() => openCkModal(true)}
+      onClick={() => openConnectModal()}
       className="rounded-lg tl-siwe-connect-button"
     >
       Connect Wallet

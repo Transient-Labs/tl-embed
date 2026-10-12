@@ -1,5 +1,5 @@
-import { rpcUrls, web3Config } from "@/components/Web3Provider";
 import { isTestnetMode } from "@/lib/constants";
+import { getRpcUrl } from "@/lib/rpcUrls";
 import {
   convertViemChainToRelayChain,
   createClient,
@@ -10,7 +10,7 @@ import {
   type ProgressData,
   type RelayAPIChain,
 } from "@relayprotocol/relay-sdk";
-import { Address, Hex, WalletClient, zeroAddress } from "viem";
+import { Address, Chain, Hex, WalletClient, zeroAddress } from "viem";
 
 export type PayChain = {
   id: number;
@@ -42,35 +42,59 @@ export class RelayPendingError extends Error {
   }
 }
 
-const relayClient = createClient({
-  baseApiUrl: isTestnetMode ? TESTNET_RELAY_API : MAINNET_RELAY_API,
-  // Override the viem chain's default RPC so the SDK never falls back to viem's
-  // public defaults (e.g. eth.merkle.io) when it creates its own clients
-  chains: web3Config.chains.map((chain) =>
-    convertViemChainToRelayChain({
-      ...chain,
-      rpcUrls: { default: { http: [rpcUrls[chain.id]] } },
-    }),
-  ),
-  pollingInterval: 2_000,
-  maxPollingAttemptsBeforeTimeout: 300, // ~10 minutes
-});
+let relayClientKey: string | undefined;
 
-// NOTE: the SDK forwards `source` as `referrer`, which the API rejects without an
-// API key ("Please provide an api key"). When no source is passed the SDK defaults it
-// to `location.hostname`, so it has to be cleared after creating the client.
-relayClient.source = undefined;
+/**
+ * The Relay SDK keeps one global client. Create it on first use from the active wagmi
+ * config's chains, and again if the chains or network change.
+ */
+function relayClient(chains: readonly Chain[]) {
+  const key = `${isTestnetMode()}:${chains.map((chain) => chain.id).join(",")}`;
+  if (key !== relayClientKey) {
+    const client = createClient({
+      baseApiUrl: relayApiUrl(),
+      // Override the viem chain's default RPC so the SDK never falls back to viem's
+      // public defaults (e.g. eth.merkle.io) when it creates its own clients
+      chains: chains.map((chain) =>
+        convertViemChainToRelayChain({
+          ...chain,
+          rpcUrls: {
+            default: {
+              http: [getRpcUrl(chain.id) ?? chain.rpcUrls.default.http[0]],
+            },
+          },
+        }),
+      ),
+      pollingInterval: 2_000,
+      maxPollingAttemptsBeforeTimeout: 300, // ~10 minutes
+    });
+
+    // NOTE: the SDK forwards `source` as `referrer`, which the API rejects without an
+    // API key ("Please provide an api key"). When no source is passed the SDK defaults it
+    // to `location.hostname`, so it has to be cleared after creating the client.
+    client.source = undefined;
+    relayClientKey = key;
+  }
+  return getClient();
+}
+
+function relayApiUrl() {
+  return isTestnetMode() ? TESTNET_RELAY_API : MAINNET_RELAY_API;
+}
 
 /**
  * Chains the user can pay on: the intersection of the wagmi config chains and the
  * chains Relay currently accepts deposits on. The destination chain is always included
  * so same-chain mints work regardless of Relay's status.
  */
-export async function getPayChains(destinationChainId: number) {
+export async function getPayChains(
+  chains: readonly Chain[],
+  destinationChainId: number,
+) {
   // NOTE: fetched directly instead of via the SDK's chain-utils, which bundles every viem chain
   let relayChains: Partial<RelayAPIChain>[] = [];
   try {
-    const r = await fetch(`${getClient().baseApiUrl}/chains`);
+    const r = await fetch(`${relayApiUrl()}/chains`);
     if (r.ok) {
       const data: { chains?: Partial<RelayAPIChain>[] } = await r.json();
       relayChains = data.chains ?? [];
@@ -80,7 +104,7 @@ export async function getPayChains(destinationChainId: number) {
   }
 
   const payChains: PayChain[] = [];
-  for (const chain of web3Config.chains) {
+  for (const chain of chains) {
     const relayChain = relayChains.find((c) => c.id === chain.id);
     const isDestination = chain.id === destinationChainId;
     const relayEnabled =
@@ -103,6 +127,7 @@ export async function getPayChains(destinationChainId: number) {
  * destination chain, paid for with native ETH on the origin chain.
  */
 export async function getMintQuote({
+  chains,
   user,
   originChainId,
   destinationChainId,
@@ -111,6 +136,7 @@ export async function getMintQuote({
   value,
   wallet,
 }: {
+  chains: readonly Chain[];
   user: Address;
   originChainId: number;
   destinationChainId: number;
@@ -120,7 +146,7 @@ export async function getMintQuote({
   wallet?: WalletClient;
 }) {
   try {
-    return await getClient().actions.getQuote({
+    return await relayClient(chains).actions.getQuote({
       chainId: originChainId,
       toChainId: destinationChainId,
       currency: zeroAddress,
@@ -143,25 +169,30 @@ export async function getMintQuote({
  * reported success but the destination hash could not be found.
  */
 export async function executeMint({
+  chains,
   quote,
   wallet,
   destinationChainId,
   onProgress,
 }: {
+  chains: readonly Chain[];
   quote: Execute;
   wallet: WalletClient;
   destinationChainId: number;
   onProgress?: (message: RelayProgressMessage) => void;
 }) {
-  const originName = chainName(quote.details?.currencyIn?.currency?.chainId);
-  const destinationName = chainName(destinationChainId);
+  const originName = chainName(
+    chains,
+    quote.details?.currencyIn?.currency?.chainId,
+  );
+  const destinationName = chainName(chains, destinationChainId);
 
   // Set once the origin deposit is submitted, after that a retry could pay twice
   let depositRequestId: string | undefined;
 
   let result: Execute;
   try {
-    const res = await getClient().actions.execute({
+    const res = await relayClient(chains).actions.execute({
       quote,
       wallet,
       onProgress: ({ currentStep, currentStepItem }: ProgressData) => {
@@ -211,7 +242,7 @@ export async function getRequestOutcome(
   requestId: string,
 ): Promise<RelayRequestResult | null> {
   const r = await fetch(
-    `${getClient().baseApiUrl}/intents/status/v3?requestId=${requestId}`,
+    `${relayApiUrl()}/intents/status/v3?requestId=${requestId}`,
   );
   if (!r.ok) return null;
   const data: {
@@ -242,7 +273,7 @@ export function chainIconUrl(chainId: number) {
 }
 
 export function relayRequestUrl(requestId: string) {
-  return `${isTestnetMode ? "https://testnets.relay.link" : "https://relay.link"}/transaction/${requestId}`;
+  return `${isTestnetMode() ? "https://testnets.relay.link" : "https://relay.link"}/transaction/${requestId}`;
 }
 
 /**
@@ -257,9 +288,9 @@ export async function getEthUsdPrice() {
   return typeof data.price === "number" ? data.price : null;
 }
 
-function chainName(chainId?: number) {
+function chainName(chains: readonly Chain[], chainId?: number) {
   return (
-    web3Config.chains.find((chain) => chain.id === chainId)?.name ||
+    chains.find((chain) => chain.id === chainId)?.name ||
     "origin chain"
   );
 }

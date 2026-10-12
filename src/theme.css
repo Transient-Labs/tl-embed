@@ -1,0 +1,30 @@
+/*
+ * tl-embeds theme for host apps using Tailwind v4 + shadcn/ui.
+ * The components use the host's shadcn tokens (--primary, --border, --radius, ...);
+ * this file only adds the few tokens shadcn doesn't define.
+ *
+ * In the host's global CSS, after `@import "tailwindcss";`:
+ *   @import "@transient-labs/tl-embeds/theme.css";
+ *   @source "../node_modules/@transient-labs/tl-embeds/dist-lib";
+ */
+
+:root {
+  --dialog: var(--border);
+  --border-width: 1px;
+}
+
+@theme inline {
+  --color-dialog: var(--dialog);
+  --font-title: var(--font-sans);
+  --font-body: var(--font-sans);
+}
+
+.tl-root input[type=number]::-webkit-inner-spin-button,
+.tl-root input[type=number]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.tl-root input[type=number] {
+  -moz-appearance: textfield;
+}
