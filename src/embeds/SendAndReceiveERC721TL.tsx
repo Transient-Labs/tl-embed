@@ -1,6 +1,6 @@
 import { Address } from "@/lib/types";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import dayjs from "dayjs";
 import { maxUint64, parseAbi, zeroAddress } from "viem";
 import { useAccount, useConfig } from "wagmi";
@@ -15,12 +15,14 @@ import { Caption, Paragraph } from "@/components/ui/typography";
 import { Button } from "@/components/ui/button";
 import { useConnectModal } from "@/components/TLContext";
 import { Component } from "@/components/Component";
-import { toast } from "sonner";
+import { useTxStatus } from "@/hooks/useTxStatus";
+import { TxButtonLabel, TxStatusSlot } from "@/components/TxStatus";
 import { ERC721_TRANSFER } from "@/lib/constants";
 import { triggerSNRERC721TLRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
+import { fetchTokenMetadata, MintedToken } from "@/lib/tokenMetadata";
 import Counter from "@/components/Counter";
-import { nftViewUrl, txToast, uriToUrl } from "@/lib/utils";
+import { nftViewUrl, uriToUrl } from "@/lib/utils";
 import { CountdownTimer } from "@/components/Countdown";
 import {
   Dialog,
@@ -38,23 +40,28 @@ const SendAndReceiveERC721TLComponent = ({
   inputContractAddress,
   inputTokenId,
   refreshInterval,
+  hideSuccessDialog,
 }: {
   chainId: number;
   contractAddress: string;
   inputContractAddress: string;
   inputTokenId: number;
   refreshInterval: number;
+  hideSuccessDialog: boolean;
 }) => {
   const maxRedemptionsPerTransaction = 50;
   const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
   const openConnectModal = useConnectModal();
   const [numRedemptions, setNumRedemptions] = useState(1);
-  const [transacting, setTransacting] = useState(false);
+  const {
+    status: txStatus,
+    busy: transacting,
+    start: startTx,
+  } = useTxStatus();
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
-  const [mintedTokens, setMintedTokens] = useState<
-    { tokenId: number; title: string; imageUri: string }[]
-  >([]);
+  const [mintedTokens, setMintedTokens] = useState<MintedToken[]>([]);
+  const redeemRunId = useRef(0);
 
   const redemptionQueryKey = rpcQueryKeys.redemption(
     "erc721tl",
@@ -169,17 +176,11 @@ const SendAndReceiveERC721TLComponent = ({
     if (!address) return;
     if (!redemptionData) return;
 
-    if (currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx();
     try {
-      setTransacting(true);
+      if (currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
       const txHash = await writeContract(web3Config, {
         address: inputContractAddress as Address,
         abi: parseAbi([
@@ -205,12 +206,11 @@ const SendAndReceiveERC721TLComponent = ({
 
       if (status === "reverted") {
         tx.error("Transaction reverted, please try again");
-        setTransacting(false);
         return;
       }
 
       // Success
-      tx.success("Transaction succeeded!");
+      tx.success("Redeemed successfully!");
       triggerSNRERC721TLRedemption({
         sender: address,
         chainId,
@@ -221,52 +221,43 @@ const SendAndReceiveERC721TLComponent = ({
       refetchAll();
       setNumRedemptions(1);
 
-      // open success modal
-      setTransacting(false);
-      setSuccessDialogOpen(true);
+      // The host relies on the redemption event, skip the reveal and its metadata fetches
+      if (hideSuccessDialog) return;
 
-      // parse logs and show success modal
+      // New run: invalidate any in-flight metadata fetches from a prior redemption
+      const runId = ++redeemRunId.current;
+
+      // parse logs for the newly minted token ids
+      const outputContractAddress = redemptionData.outputContractAddress;
       const tokenIds = logs
         .filter(
           (log) =>
             log.topics[0] === ERC721_TRANSFER &&
-            log.address.toLowerCase() ===
-              redemptionData.outputContractAddress.toLowerCase(),
+            log.address.toLowerCase() === outputContractAddress.toLowerCase(),
         )
         .map((log) => parseInt(log.topics[3]!, 16))
-        .sort();
+        .sort((a, b) => a - b);
 
-      const tokenData: { tokenId: number; title: string; imageUri: string }[] =
-        [];
-      for (let i = 0; i < tokenIds.length; i++) {
-        const uri = await readContract(web3Config, {
-          address: redemptionData.outputContractAddress as Address,
-          abi: parseAbi([
-            "function tokenURI(uint256 tokenId) external view returns (string memory)",
-          ]),
-          functionName: "tokenURI",
-          args: [BigInt(tokenIds[i])],
+      // Seed placeholder cards BEFORE opening the dialog so it keeps its size while
+      // metadata loads
+      setMintedTokens(tokenIds.map((tokenId) => ({ tokenId })));
+      setSuccessDialogOpen(true);
+
+      // Resolve metadata in parallel; update each card as it lands.
+      tokenIds.forEach((tokenId) => {
+        fetchTokenMetadata(web3Config, {
           chainId,
+          contractAddress: outputContractAddress,
+          tokenId,
+          standard: "erc721",
+        }).then((result) => {
+          if (redeemRunId.current !== runId) return; // stale run, ignore
+          setMintedTokens((prev) =>
+            prev.map((t) => (t.tokenId === tokenId ? result : t)),
+          );
         });
-
-        const r = await fetch(uriToUrl(uri));
-
-        if (!r.ok) {
-          toast.warning("Something went wrong when fetching token data");
-          continue;
-        }
-
-        const data = await r.json();
-
-        tokenData.push({
-          tokenId: tokenIds[i],
-          title: data.name,
-          imageUri: data.image,
-        });
-      }
-      setMintedTokens([...tokenData]);
+      });
     } catch (e) {
-      setTransacting(false);
       tx.error(e);
     }
   }
@@ -400,15 +391,20 @@ const SendAndReceiveERC721TLComponent = ({
                   <Button
                     onClick={redeem}
                     disabled={redemptionDisabled}
-                    className="tl-snr-action-button"
+                    className="relative tl-snr-action-button"
                   >
-                    Redeem
+                    <TxButtonLabel status={txStatus}>Redeem</TxButtonLabel>
                   </Button>
-                  {redemptionDisabledText.length > 0 && (
-                    <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                      {redemptionDisabledText}
-                    </Caption>
-                  )}
+                  <TxStatusSlot
+                    status={txStatus}
+                    fallback={
+                      redemptionDisabledText.length > 0 && (
+                        <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                          {redemptionDisabledText}
+                        </Caption>
+                      )
+                    }
+                  />
                 </div>
               </>
             )}
@@ -423,31 +419,41 @@ const SendAndReceiveERC721TLComponent = ({
           </Button>
         )}
         {/* Success dialog */}
-        <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
-          <DialogContent className="max-h-[calc(100vh-2rem)] overflow-auto tl-snr-success-dialog-root">
-            <DialogHeader>
-              <DialogTitle>Your Redeemed Tokens</DialogTitle>
-            </DialogHeader>
-            <div className="flex flex-wrap gap-4 justify-center tl-snr-success-dialog">
-              {mintedTokens.length > 0 ? (
-                mintedTokens
-                  .sort((a, b) => a.tokenId - b.tokenId)
-                  .map((token) => (
+        {!hideSuccessDialog && (
+          <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
+            <DialogContent className="max-h-[calc(100vh-2rem)] overflow-auto tl-snr-success-dialog-root">
+              <DialogHeader>
+                <DialogTitle>Your Redeemed Tokens</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-wrap gap-4 justify-center tl-snr-success-dialog">
+                {mintedTokens.length > 0 ? (
+                  mintedTokens.map((token) => (
                     <div
+                      key={token.tokenId}
                       className={`flex flex-col gap-y-1 ${
                         mintedTokens.length === 1 ? "w-full" : "w-48"
                       } tl-snr-success-token-root`}
                     >
                       <div className="aspect-square w-full flex justify-center rounded-md overflow-hidden items-center border-(length:--border-width) border-input tl-snr-success-token-image">
-                        <img
-                          src={uriToUrl(token.imageUri)}
-                          alt={token.title}
-                          className="w-full h-full object-contain"
-                        />
+                        {token.imageUri ? (
+                          <img
+                            src={uriToUrl(token.imageUri)}
+                            alt={token.title ?? `Token #${token.tokenId}`}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-muted/60 animate-pulse tl-snr-success-token-placeholder" />
+                        )}
                       </div>
                       <div className="mt-1 flex justify-between items-center tl-snr-success-token-text">
-                        <Caption className="tl-snr-success-token-title">
-                          {token.title}
+                        <Caption
+                          className={`tl-snr-success-token-title ${
+                            token.imageUri ? "" : "animate-pulse"
+                          }`}
+                        >
+                          {token.imageUri
+                            ? (token.title ?? `Token #${token.tokenId}`)
+                            : "Loading…"}
                         </Caption>
                         <a
                           href={nftViewUrl({
@@ -467,14 +473,15 @@ const SendAndReceiveERC721TLComponent = ({
                       </div>
                     </div>
                   ))
-              ) : (
-                <Paragraph className="animate-pulse tl-snr-success-loading-text">
-                  Fetching token data...
-                </Paragraph>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
+                ) : (
+                  <Paragraph className="animate-pulse tl-snr-success-loading-text">
+                    Fetching token data...
+                  </Paragraph>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </Wrapper>
       {["NOT OPEN", "OPEN"].includes(redemptionState) && countdownTimestamp && (
         <CountdownTimer
@@ -494,12 +501,14 @@ export const SendAndReceiveERC721TL = ({
   inputContractAddress,
   inputTokenId,
   refreshInterval,
+  hideSuccessDialog = false,
 }: {
   chainId: number;
   contractAddress: string;
   inputContractAddress: string;
   inputTokenId: number;
   refreshInterval: number;
+  hideSuccessDialog?: boolean;
 }) => {
   return (
     <Component lazyPlaceholderClassName="min-h-56">
@@ -509,6 +518,7 @@ export const SendAndReceiveERC721TL = ({
         inputContractAddress={inputContractAddress}
         inputTokenId={inputTokenId}
         refreshInterval={refreshInterval}
+        hideSuccessDialog={hideSuccessDialog}
       />
     </Component>
   );

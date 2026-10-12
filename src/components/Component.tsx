@@ -3,10 +3,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { WagmiContext } from "wagmi";
 import { getStandaloneProvider } from "./standaloneProvider";
 import { RpcViewportContext } from "./RpcViewport";
-import { useTLContext } from "./TLContext";
 import { getConfig } from "@/lib/constants";
 import { queryClient } from "@/lib/queryClient";
-import { Toaster } from "./ui/sonner";
 import { cn } from "@/lib/utils";
 
 export const Component = ({
@@ -31,9 +29,7 @@ export const Component = ({
       "tl-embeds: components must be rendered inside a WagmiProvider (and TLProvider)",
     );
   }
-  const tlContext = useTLContext();
   const mode = isHosted ? undefined : getConfig()?.mode || "light";
-  const [renderToaster, setRenderToaster] = useState(false);
   const [hasEverEnteredView, setHasEverEnteredView] = useState(!lazyMount);
   const [isNearViewport, setIsNearViewport] = useState(!lazyMount);
 
@@ -43,16 +39,7 @@ export const Component = ({
     if (mode && !body.classList.contains(mode)) {
       body.classList.add(mode);
     }
-
-    // add toaster
-    if (tlContext?.renderToaster === false) return;
-    const timeout = setTimeout(() => {
-      if (!document.getElementById("tl-toaster")) {
-        setRenderToaster(true);
-      }
-    }, Math.random() * 500);
-    return () => clearTimeout(timeout);
-  }, [mode, tlContext?.renderToaster]);
+  }, [mode]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -100,11 +87,6 @@ export const Component = ({
             lazyPlaceholderClassName,
           )}
         />
-      )}
-      {renderToaster && (
-        <div id="tl-toaster">
-          <Toaster position="bottom-center" closeButton />
-        </div>
       )}
     </div>
   );

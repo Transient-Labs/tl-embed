@@ -15,11 +15,12 @@ import { Caption, Paragraph } from "@/components/ui/typography";
 import { Button } from "@/components/ui/button";
 import { useConnectModal } from "@/components/TLContext";
 import { Component } from "@/components/Component";
-import { toast } from "sonner";
+import { useTxStatus } from "@/hooks/useTxStatus";
+import { TxButtonLabel, TxStatusSlot } from "@/components/TxStatus";
 import { triggerSNRERC1155TLRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import Counter from "@/components/Counter";
-import { nftViewUrl, txToast } from "@/lib/utils";
+import { nftViewUrl } from "@/lib/utils";
 import { CountdownTimer } from "@/components/Countdown";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
@@ -42,7 +43,11 @@ const SendAndReceiveERC1155TLComponent = ({
   const { address, chainId: currentChainId } = useAccount();
   const openConnectModal = useConnectModal();
   const [numRedemptions, setNumRedemptions] = useState(1);
-  const [transacting, setTransacting] = useState(false);
+  const {
+    status: txStatus,
+    busy: transacting,
+    start: startTx,
+  } = useTxStatus();
 
   const redemptionQueryKey = rpcQueryKeys.redemption(
     "erc1155tl",
@@ -157,17 +162,11 @@ const SendAndReceiveERC1155TLComponent = ({
     if (!address) return;
     if (!redemptionData) return;
 
-    if (currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx();
     try {
-      setTransacting(true);
+      if (currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
       const txHash = await writeContract(web3Config, {
         address: inputContractAddress as Address,
         abi: parseAbi([
@@ -191,12 +190,10 @@ const SendAndReceiveERC1155TLComponent = ({
         chainId,
       });
 
-      setTransacting(false);
-
       if (status === "reverted") {
         tx.error("Transaction reverted, please try again");
       } else {
-        tx.success("Transaction succeeded!");
+        tx.success("Redeemed successfully!");
         triggerSNRERC1155TLRedemption({
           sender: address,
           chainId,
@@ -207,7 +204,6 @@ const SendAndReceiveERC1155TLComponent = ({
         setNumRedemptions(1);
       }
     } catch (e) {
-      setTransacting(false);
       tx.error(e);
     }
   }
@@ -342,15 +338,20 @@ const SendAndReceiveERC1155TLComponent = ({
                   <Button
                     onClick={redeem}
                     disabled={redemptionDisabled}
-                    className="tl-snr-action-button"
+                    className="relative tl-snr-action-button"
                   >
-                    Redeem
+                    <TxButtonLabel status={txStatus}>Redeem</TxButtonLabel>
                   </Button>
-                  {redemptionDisabledText.length > 0 && (
-                    <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                      {redemptionDisabledText}
-                    </Caption>
-                  )}
+                  <TxStatusSlot
+                    status={txStatus}
+                    fallback={
+                      redemptionDisabledText.length > 0 && (
+                        <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                          {redemptionDisabledText}
+                        </Caption>
+                      )
+                    }
+                  />
                 </div>
               </>
             )}

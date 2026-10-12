@@ -128,8 +128,7 @@ with a GitHub token that has `read:packages`:
 bun add @transient-labs/tl-embeds
 ```
 
-Peer dependencies: `react` 19, `wagmi` 2, `viem` 2, `@tanstack/react-query` 5 and
-`sonner` 2.
+Peer dependencies: `react` 19, `wagmi` 2, `viem` 2 and `@tanstack/react-query` 5.
 
 A new version is published (alongside the CDN bundle) whenever `version` in
 `package.json` is bumped on `main`.
@@ -142,7 +141,6 @@ import { MintPage721, TLProvider } from "@transient-labs/tl-embeds";
 <TLProvider
   config={{ testnet: false }}           // only `testnet` and `rpcUrls` apply here
   onConnectWallet={openConnectModal}    // opens your app's connect modal
-  renderToaster={false}                 // if your app already renders sonner's <Toaster />
 >
   <MintPage721
     chainId={8453}
@@ -217,7 +215,8 @@ values.
 | `allowlist-url` | string | Yes | - | URL for allowlist data used during presale checks. |
 | `slug` | string | Yes | - | Transient collection or drop slug used for external links. |
 | `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
-| `view-on-transient` | boolean | No | `true` | Whether to show the "View on Transient" link. |
+| `view-on-transient` | boolean | No | `true` | Link to Transient instead of OpenSea, for both the "View on" link and the "View" links in the post-mint dialog. Testnet mode always links to Transient. |
+| `hide-success-dialog` | boolean | No | `false` | Skip the post-mint reveal dialog and its token metadata lookup. Listen for the mint event instead (see [Custom Events](#custom-events)). Set it as `hide-success-dialog="true"`; a bare attribute reads as false. |
 
 ### `<tl-mint-page-1155>`
 
@@ -230,7 +229,8 @@ values.
 | `allowlist-url` | string | Yes | - | URL for allowlist data used during presale checks. |
 | `slug` | string | Yes | - | Transient collection or drop slug used for external links. |
 | `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
-| `view-on-transient` | boolean | No | `true` | Whether to show the "View on Transient" link. |
+| `view-on-transient` | boolean | No | `true` | Link to Transient instead of OpenSea, for both the "View on" link and the "View" links in the post-mint dialog. Testnet mode always links to Transient. |
+| `hide-success-dialog` | boolean | No | `false` | Skip the post-mint reveal dialog and its token metadata lookup. Listen for the mint event instead (see [Custom Events](#custom-events)). Set it as `hide-success-dialog="true"`; a bare attribute reads as false. |
 
 #### Cross-chain minting
 
@@ -238,19 +238,19 @@ Both mint pages let collectors pay with ETH from any supported chain (Ethereum,
 Base, Arbitrum, Shape, Robinhood Chain, or their testnets in testnet mode) using
 [Relay](https://relay.link). No extra attributes or API keys are needed.
 
-- **Pay on selector.** Collectors pick the chain they want to pay from. The list
-  shows their ETH balance on each chain, and a check mark appears when the
-  drop's own chain is selected. Only chains Relay currently accepts deposits on are listed; the drop's
+- **Pay on selector.** Collectors pick the chain they want to pay from. A check mark
+  appears when the drop's own chain is selected. Only chains Relay currently accepts deposits on are listed; the drop's
   chain is always available.
 - **Bridge fee quote.** When a different chain is selected, a live Relay quote
-  is fetched and the bridge fee is shown under the selector. The Mint button
-  stays disabled until a valid quote is available.
+  is fetched and the bridge fee is shown under the selector. On the drop's own
+  chain the line reads "No bridge fee", so switching chains doesn't shift the
+  layout. The Mint button stays disabled until a valid quote is available.
 - **Execution.** Relay bridges the ETH and runs the mint on the drop's chain in
   one flow. The collector only signs on the chain they pay from.
 - **Pending payments.** If the payment is sent but the mint can't be confirmed
   yet, the page shows a notice with a link to track it on Relay, and minting is
-  paused until it settles. A toast then reports whether the mint completed or
-  the ETH was refunded.
+  paused until it settles. The line under the Mint button then reports whether
+  the mint completed or the ETH was refunded.
 - **USD estimate.** The price shows an approximate USD value next to the ETH
   amount.
 
@@ -262,9 +262,12 @@ minted on the drop's chain only. Relay uses the same `rpcUrls` from
 #### Delegate or gift
 
 Both mint pages include an optional "Delegate or gift" section. Expanding it
-shows an address input. When a valid address is entered, the mint goes to that
-address instead of the connected wallet, and the allowlist and allowance checks
-use the recipient's address.
+shows an input that takes an address or an ENS name (e.g. `vitalik.eth`). ENS
+names resolve on Ethereum mainnet, even in testnet mode or when the host's wagmi
+config has no mainnet. While a name is being looked up, the resolved address (or
+"No address found") is shown under the input and minting waits. Once a valid
+recipient is set, the mint goes to that address instead of the connected wallet,
+and the allowlist and allowance checks use the recipient's address.
 
 ### `<tl-snr-erc1155tl-raffle>`
 
@@ -293,6 +296,7 @@ use the recipient's address.
 | `input-contract-address` | address | Yes | - | ERC-721 token contract users send in. |
 | `input-token-id` | number | Yes | - | ERC-721 token ID users send in. |
 | `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
+| `hide-success-dialog` | boolean | No | `false` | Skip the post-redemption reveal dialog and its token metadata lookup. Listen for `tl-snr-erc721tl-redemption` instead. Set it as `hide-success-dialog="true"`; a bare attribute reads as false. |
 
 ### `<tl-snr-currency>`
 
@@ -326,8 +330,10 @@ You need to add the style overrides in the body
 The components are built with tailwindcss v4 and Shadcn/ui. 
 You'll override css variables for main colors and style.
 There are also classes that you can override for more control (advanced).
-Transaction progress (pending, success, error) is shown as toasts, which you can
-style with `.tl-toaster`.
+Transaction progress shows on the action button itself (a spinner and the current
+step), and the result (success or error) shows in a line reserved under the button,
+so nothing shifts when it appears. Style them with `.tl-tx-button-progress`,
+`.tl-tx-status` and its `-success` / `-error` variants.
 
 CSS Variables:
 ```css
@@ -413,9 +419,17 @@ Custom Class Overrides:
 .tl-lazy-placeholder
 .tl-wrapper
 .tl-address-display
-.tl-toaster
 .tl-pulse-dot
 .tl-chain-icon
+
+/* Transaction feedback (all components) */
+.tl-tx-button-progress /* spinner + step shown over a button's label */
+.tl-tx-button-spinner
+.tl-tx-button-error /* error shown over the Sign In With Ethereum button */
+.tl-tx-status /* reserved line under the action button(s) */
+.tl-tx-status-busy /* step shown here when the button only has room for a spinner (bid) */
+.tl-tx-status-success
+.tl-tx-status-error
 
 /* Dialogs */
 .tl-dialog-overlay
@@ -540,7 +554,6 @@ Custom Class Overrides:
 .tl-mint-pay-on-chain-icon
 .tl-mint-pay-on-chain-name
 .tl-mint-pay-on-native-check
-.tl-mint-pay-on-balance
 .tl-mint-pay-on-quote
 .tl-mint-pending-payment-text
 .tl-mint-pending-payment-link
@@ -552,9 +565,11 @@ Custom Class Overrides:
 .tl-mint-gift-icon
 .tl-mint-gift-optional
 .tl-mint-gift-chevron
+.tl-mint-gift-content /* animated wrapper around the input group */
 .tl-mint-gift-input-group
 .tl-mint-recipient-input
 .tl-mint-gift-error
+.tl-mint-gift-ens-hint
 
 /* Mint pages: success dialog */
 .tl-mint-success-dialog-root
@@ -584,6 +599,7 @@ Custom Class Overrides:
 .tl-snr-success-dialog
 .tl-snr-success-token-root
 .tl-snr-success-token-image
+.tl-snr-success-token-placeholder
 .tl-snr-success-token-text
 .tl-snr-success-token-title
 .tl-snr-success-view-on-opensea-text

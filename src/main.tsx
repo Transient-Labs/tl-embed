@@ -49,6 +49,7 @@ const WebMintPage721 = r2wc(MintPage721, {
     slug: "string",
     refreshInterval: "number",
     viewOnTransient: "boolean",
+    hideSuccessDialog: "boolean",
   },
 });
 
@@ -62,6 +63,7 @@ const WebMintPage1155 = r2wc(MintPage1155, {
     slug: "string",
     refreshInterval: "number",
     viewOnTransient: "boolean",
+    hideSuccessDialog: "boolean",
   },
 });
 
@@ -90,6 +92,7 @@ const WebSnRERC721TL = r2wc(SendAndReceiveERC721TL, {
     inputContractAddress: "string",
     inputTokenId: "number",
     refreshInterval: "number",
+    hideSuccessDialog: "boolean",
   },
 });
 

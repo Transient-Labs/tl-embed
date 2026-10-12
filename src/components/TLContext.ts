@@ -2,7 +2,6 @@ import { createContext, useContext } from "react";
 
 type TLContextValue = {
   openConnectModal?: () => void;
-  renderToaster: boolean;
 };
 
 export const TLContext = createContext<TLContextValue | undefined>(undefined);

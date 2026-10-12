@@ -25,9 +25,10 @@ import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
 import { useConnectModal } from "@/components/TLContext";
 import { Component } from "@/components/Component";
-import { marketplaceName, nftViewUrl, txToast } from "@/lib/utils";
+import { useTxStatus } from "@/hooks/useTxStatus";
+import { TxButtonLabel, TxStatusSlot } from "@/components/TxStatus";
+import { marketplaceName, nftViewUrl } from "@/lib/utils";
 import { SquareArrowOutUpRightIcon } from "lucide-react";
-import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -107,7 +108,12 @@ const AuctionComponent = ({
   const openConnectModal = useConnectModal();
   const [open, setOpen] = useState(false);
   const [bidInput, setBidInput] = useState("");
-  const [transacting, setTransacting] = useState(false);
+  const {
+    status: txStatus,
+    busy: transacting,
+    start: startTx,
+    reset: resetTx,
+  } = useTxStatus();
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const resolveDurationString = (seconds: number): string => {
@@ -369,17 +375,11 @@ const AuctionComponent = ({
     if (!address) return;
     if (!bid) return;
 
-    if (currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx("bid");
     try {
-      setTransacting(true);
+      if (currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
       const txHash = await writeContract(web3Config, {
         address: auctionHouseAddress as Address,
         abi: parseAbi([
@@ -398,8 +398,6 @@ const AuctionComponent = ({
         chainId,
       });
 
-      setTransacting(false);
-
       if (status === "reverted") {
         tx.error("Transaction reverted, please try again");
       } else {
@@ -416,7 +414,6 @@ const AuctionComponent = ({
         refetchListing();
       }
     } catch (e) {
-      setTransacting(false);
       tx.error(e);
     }
   }
@@ -425,17 +422,11 @@ const AuctionComponent = ({
     if (!address) return;
     if (!listing) return;
 
-    if (currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx("buyNow");
     try {
-      setTransacting(true);
+      if (currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
       const txHash = await writeContract(web3Config, {
         address: auctionHouseAddress as Address,
         abi: parseAbi([
@@ -454,8 +445,6 @@ const AuctionComponent = ({
         chainId,
       });
 
-      setTransacting(false);
-
       if (status === "reverted") {
         tx.error("Transaction reverted, please try again");
       } else {
@@ -473,7 +462,6 @@ const AuctionComponent = ({
         refetchHistory();
       }
     } catch (e) {
-      setTransacting(false);
       tx.error(e);
     }
   }
@@ -481,17 +469,11 @@ const AuctionComponent = ({
   async function sendSettleAuction() {
     if (!address) return;
 
-    if (currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx("settle");
     try {
-      setTransacting(true);
+      if (currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
       const txHash = await writeContract(web3Config, {
         address: auctionHouseAddress as Address,
         abi: parseAbi([
@@ -508,8 +490,6 @@ const AuctionComponent = ({
         hash: txHash,
         chainId,
       });
-
-      setTransacting(false);
 
       if (status === "reverted") {
         tx.error("Transaction reverted, please try again");
@@ -528,10 +508,17 @@ const AuctionComponent = ({
         refetchHistory();
       }
     } catch (e) {
-      setTransacting(false);
       tx.error(e);
     }
   }
+
+  // Whether a bid, buy now, or settle button is showing
+  const canTransact =
+    !!address &&
+    !!listing &&
+    (saleState === "LIVE" ||
+      (saleState === "ENDED" &&
+        (address === listing.highestBidder || address === listing.seller)));
 
   return listing ? (
     <>
@@ -582,6 +569,7 @@ const AuctionComponent = ({
                     className="tl-auction-submit-bid-button"
                     onClick={() => {
                       setBidInput("");
+                      resetTx();
                       setOpen(true);
                     }}
                   >
@@ -593,7 +581,7 @@ const AuctionComponent = ({
                   ListingType.BUY_NOW,
                 ].includes(listing.type_) && (
                   <Button
-                    className="tl-auction-buy-now-button"
+                    className="relative tl-auction-buy-now-button"
                     variant={
                       listing.type_ === ListingType.BUY_NOW
                         ? "default"
@@ -602,10 +590,12 @@ const AuctionComponent = ({
                     disabled={transacting}
                     onClick={sendBuyNow}
                   >
-                    Buy Now
-                    {listing.type_ ===
-                      ListingType.RESERVE_AUCTION_PLUS_BUY_NOW &&
-                      ` (${formatEther(listing.buyNowPrice)} ETH)`}
+                    <TxButtonLabel status={txStatus} action="buyNow">
+                      Buy Now
+                      {listing.type_ ===
+                        ListingType.RESERVE_AUCTION_PLUS_BUY_NOW &&
+                        ` (${formatEther(listing.buyNowPrice)} ETH)`}
+                    </TxButtonLabel>
                   </Button>
                 )}
               </div>
@@ -614,13 +604,22 @@ const AuctionComponent = ({
               (address === listing.highestBidder ||
                 address === listing.seller) && (
                 <Button
-                  className="tl-auction-settle-button"
+                  className="relative tl-auction-settle-button"
                   disabled={transacting}
                   onClick={sendSettleAuction}
                 >
-                  Settle Auction
+                  <TxButtonLabel status={txStatus} action="settle">
+                    Settle Auction
+                  </TxButtonLabel>
                 </Button>
               )}
+            {/* Reserved whenever there's an action, kept after one so its result stays visible */}
+            {(canTransact || txStatus.state !== "idle") && (
+              <TxStatusSlot
+                status={open ? { state: "idle" } : txStatus}
+                className="-mt-2"
+              />
+            )}
           </>
         ) : ["LIVE", "ENDED"].includes(saleState) ? (
           <Button
@@ -747,7 +746,11 @@ const AuctionComponent = ({
           open={open}
           onOpenChange={(nextOpen) => {
             setOpen(nextOpen);
-            if (!nextOpen) setBidInput("");
+            if (!nextOpen) {
+              setBidInput("");
+              // A failed bid's error belongs to the dialog
+              if (txStatus.state === "error") resetTx();
+            }
           }}
         >
           <DialogContent>
@@ -778,7 +781,7 @@ const AuctionComponent = ({
                   </Paragraph>
                 </div>
                 <Button
-                  className="tl-auction-bid-button"
+                  className="relative tl-auction-bid-button"
                   disabled={
                     bid === null ||
                     minBid === null ||
@@ -787,10 +790,13 @@ const AuctionComponent = ({
                   }
                   onClick={sendBid}
                 >
-                  Bid
+                  <TxButtonLabel status={txStatus} action="bid" compact>
+                    Bid
+                  </TxButtonLabel>
                 </Button>
               </div>
-              <Caption className="mt-4 tl-auction-min-bid">
+              <TxStatusSlot status={txStatus} showBusy className="mt-2" />
+              <Caption className="mt-2 tl-auction-min-bid">
                 {minBid === null
                   ? "Loading minimum bid..."
                   : `Minimum Bid: ${formatEther(minBid)} ETH`}

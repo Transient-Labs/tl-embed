@@ -9,10 +9,12 @@
   <style>
     html {
       background-color: white;
-      margin: 1rem;
     }
 
+    /* Spacing on body, not html: a left margin on <html> throws off Radix dropdown
+       positioning (floating-ui reads it as a left scrollbar) */
     body {
+      margin: 1rem;
       display: flex;
       flex-direction: column;
       row-gap: 1rem;

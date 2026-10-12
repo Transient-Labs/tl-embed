@@ -2,7 +2,6 @@ import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { StackPhase } from "./types";
 import { isTestnetMode, knownPhrases } from "./constants";
-import { toast } from "sonner";
 import { formatEther } from "viem";
 
 export function cn(...inputs: ClassValue[]) {
@@ -185,45 +184,22 @@ export function uriToUrl(uri: string): string {
   }
 }
 
-export function toastError(e: unknown, id?: string | number) {
+/**
+ * A short, user-facing message for a failed transaction or signature, or null when
+ * the user rejected it in their wallet (nothing to show).
+ */
+export function errorMessage(e: unknown): string | null {
   const message = e instanceof Error ? e.message : String(e);
-  const matchingPhrases = knownPhrases.filter((phrase) =>
+  const matchingPhrase = knownPhrases.find((phrase) =>
     message.includes(phrase.phrase),
   );
+  if (matchingPhrase) return matchingPhrase.message || null;
 
-  if (matchingPhrases.length === 0) {
-    toast.error(message, { id });
-  } else if (matchingPhrases.every((phrase) => !phrase.message)) {
-    if (id !== undefined) toast.dismiss(id);
-  } else {
-    matchingPhrases.forEach((phrase) => {
-      if (phrase.message) {
-        toast.error(phrase.message, { id });
-      }
-    });
-  }
-}
+  // viem errors carry a one-line summary, the full message includes request details
+  const shortMessage = (e as { shortMessage?: unknown })?.shortMessage;
+  if (typeof shortMessage === "string" && shortMessage) return shortMessage;
 
-/**
- * A loading toast for a transaction that updates in place and resolves to a success
- * or error toast. Once resolved, later errors show as a new toast.
- */
-export function txToast() {
-  let id: string | number | undefined = toast.loading("Confirm in your wallet");
-
-  return {
-    pending: (message = "Transaction pending...") => {
-      if (id !== undefined) toast.loading(message, { id });
-    },
-    success: (message: string) => {
-      toast.success(message, { id });
-      id = undefined;
-    },
-    error: (e: unknown) => {
-      toastError(e, id);
-      id = undefined;
-    },
-  };
+  return message || "Something went wrong, please try again";
 }
 
 export function formatEthDisplay(value: bigint, maxDecimals = 5) {

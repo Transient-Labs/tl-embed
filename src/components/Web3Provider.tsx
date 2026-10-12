@@ -212,9 +212,7 @@ const connectKitProps = () => ({
 const ConnectKitModalBridge = ({ children }: { children: ReactNode }) => {
   const { setOpen } = useModal();
   return (
-    <TLContext.Provider
-      value={{ openConnectModal: () => setOpen(true), renderToaster: true }}
-    >
+    <TLContext.Provider value={{ openConnectModal: () => setOpen(true) }}>
       {children}
     </TLContext.Provider>
   );

@@ -1,13 +1,15 @@
 import { Button } from "@/components/ui/button";
 import { useConnectModal } from "@/components/TLContext";
-import { toast } from "sonner";
+import { useEffect } from "react";
 import { encodeAbiParameters, keccak256 } from "viem";
 import { useAccount, useConfig } from "wagmi";
 import { getBlockNumber, signMessage, switchChain } from "wagmi/actions";
 import { createSiweMessage } from "viem/siwe";
-import { isMainnetChain, toastError } from "@/lib/utils";
+import { isMainnetChain } from "@/lib/utils";
 import { triggerSiweEvent } from "@/lib/events";
 import { Component } from "@/components/Component";
+import { useTxStatus } from "@/hooks/useTxStatus";
+import { TxButtonLabel } from "@/components/TxStatus";
 
 const SignInWithEthereumComponent = ({
   chainId,
@@ -23,15 +25,20 @@ const SignInWithEthereumComponent = ({
   const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
   const openConnectModal = useConnectModal();
+  const { status, busy, start, reset } = useTxStatus();
+
+  // Errors show on the button (there's no room for a status line), then it resets
+  useEffect(() => {
+    if (status.state !== "error") return;
+    const timeout = setTimeout(reset, 4000);
+    return () => clearTimeout(timeout);
+  }, [status, reset]);
 
   async function signIn() {
-    try {
-      // Checks
-      if (!address) {
-        toast.error("Please connect your wallet");
-        return;
-      }
+    if (!address) return;
 
+    const tx = start();
+    try {
       // Switch to correct chain
       if (!currentChainId || currentChainId !== 1) {
         await switchChain(web3Config, {
@@ -60,8 +67,7 @@ const SignInWithEthereumComponent = ({
         });
 
         if (!response.ok) {
-          toast.error("Failed to fetch nonce from Transient");
-          return;
+          throw new Error("Failed to fetch nonce from Transient");
         }
 
         const data = await response.json();
@@ -107,15 +113,24 @@ const SignInWithEthereumComponent = ({
       });
 
       // Emit event for external js to capture
+      reset();
       triggerSiweEvent({ message, signature });
     } catch (e) {
-      toastError(e);
+      tx.error(e);
     }
   }
 
   return address ? (
-    <Button onClick={signIn} className="rounded-lg tl-siwe-button">
-      Sign In With Ethereum
+    <Button
+      onClick={signIn}
+      disabled={busy}
+      variant={status.state === "error" ? "destructive" : "default"}
+      title={status.state === "error" ? status.message : undefined}
+      className="relative rounded-lg tl-siwe-button"
+    >
+      <TxButtonLabel status={status} errorLabel="Sign-in failed">
+        Sign In With Ethereum
+      </TxButtonLabel>
     </Button>
   ) : (
     <Button
