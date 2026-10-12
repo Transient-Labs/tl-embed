@@ -197,14 +197,19 @@ export async function executeMint({
       wallet,
       onProgress: ({ currentStep, currentStepItem }: ProgressData) => {
         if (!currentStep || !currentStepItem) return;
-        if (currentStep.requestId && currentStepItem.txHashes?.length) {
+        const sent = !!currentStepItem.txHashes?.length;
+        if (currentStep.requestId && sent) {
           depositRequestId = currentStep.requestId;
         }
-        if (currentStepItem.progressState === "confirming") {
-          onProgress?.(`Depositing on ${originName}...`);
-        } else if (currentStepItem.progressState === "validating") {
+        // Based on what has happened, not Relay's progressState: "confirming" is set while
+        // the wallet prompt is open and "validating" as soon as the deposit is sent
+        const { checkStatus, progressState } = currentStepItem;
+        if (checkStatus === "pending" || checkStatus === "submitted") {
+          // Relay has seen the deposit and is running the mint on the destination chain
           onProgress?.(`Minting on ${destinationName}...`);
-        } else {
+        } else if (sent) {
+          onProgress?.(`Depositing on ${originName}...`);
+        } else if (progressState === "confirming" || progressState === "signing") {
           onProgress?.("Confirm in your wallet");
         }
       },

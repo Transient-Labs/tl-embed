@@ -10,26 +10,21 @@ import { TLContext } from "./TLContext";
  *
  * - `config`: only `testnet` and `rpcUrls` apply (theme and wallet settings belong to the host)
  * - `onConnectWallet`: opens the host's connect modal
- * - `renderToaster`: set false when the host already renders a sonner Toaster
  */
 export const TLProvider = ({
   children,
   config,
   onConnectWallet,
-  renderToaster = true,
 }: {
   children: ReactNode;
   config?: TLConfig;
   onConnectWallet?: () => void;
-  renderToaster?: boolean;
 }) => {
   // Set during render so it's in place before any child reads it
   setConfig(config);
 
   return (
-    <TLContext.Provider
-      value={{ openConnectModal: onConnectWallet, renderToaster }}
-    >
+    <TLContext.Provider value={{ openConnectModal: onConnectWallet }}>
       {children}
     </TLContext.Provider>
   );

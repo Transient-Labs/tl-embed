@@ -1,6 +1,6 @@
 import { Address } from "@/lib/types";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { parseAbi, zeroAddress, zeroHash } from "viem";
 import { useAccount, useConfig } from "wagmi";
 import {
@@ -16,13 +16,14 @@ import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
 import { useConnectModal } from "@/components/TLContext";
 import { Component } from "@/components/Component";
-import { toast } from "sonner";
+import { useTxStatus } from "@/hooks/useTxStatus";
+import { TxButtonLabel, TxStatusSlot } from "@/components/TxStatus";
 import {
   triggerSNRERC1155TLRaffleClaim,
   triggerSNRERC1155TLRaffleEntry,
 } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
-import { nftViewUrl, txToast } from "@/lib/utils";
+import { nftViewUrl } from "@/lib/utils";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
 
@@ -38,7 +39,11 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
   const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
   const openConnectModal = useConnectModal();
-  const [transacting, setTransacting] = useState(false);
+  const {
+    status: txStatus,
+    busy: transacting,
+    start: startTx,
+  } = useTxStatus();
 
   const raffleQueryKey = rpcQueryKeys.raffle.details(
     chainId,
@@ -197,17 +202,11 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
     if (!address) return;
     if (!raffleData) return;
 
-    if (currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx("enter");
     try {
-      setTransacting(true);
+      if (currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
       const txHash = await writeContract(web3Config, {
         address: raffleData.raffle.inputContractAddress as Address,
         abi: parseAbi([
@@ -231,8 +230,6 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
         chainId,
       });
 
-      setTransacting(false);
-
       if (status === "reverted") {
         tx.error("Transaction reverted, please try again");
       } else {
@@ -245,7 +242,6 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
         refetchAll();
       }
     } catch (e) {
-      setTransacting(false);
       tx.error(e);
     }
   }
@@ -255,17 +251,11 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
     if (!raffleData) return;
     if (!userEntry) return;
 
-    if (currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx("claim");
     try {
-      setTransacting(true);
+      if (currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
       const txHash = await writeContract(web3Config, {
         address: raffleContractAddress as Address,
         abi: parseAbi(["function claim(address recipient)"]),
@@ -281,12 +271,10 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
         chainId,
       });
 
-      setTransacting(false);
-
       if (status === "reverted") {
         tx.error("Transaction reverted, please try again");
       } else {
-        tx.success("Transaction successful!");
+        tx.success("Result claimed!");
         triggerSNRERC1155TLRaffleClaim({
           sender: address,
           chainId,
@@ -296,7 +284,6 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
         refetchAll();
       }
     } catch (e) {
-      setTransacting(false);
       tx.error(e);
     }
   }
@@ -409,9 +396,11 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
                 <Button
                   onClick={enter}
                   disabled={raffleEntryDisabled}
-                  className="tl-snr-action-button"
+                  className="relative tl-snr-action-button"
                 >
-                  Enter Raffle
+                  <TxButtonLabel status={txStatus} action="enter">
+                    Enter Raffle
+                  </TxButtonLabel>
                 </Button>
               )}
               {["WAITING ON REVEAL", "REVEALED", "CANCELED"].includes(
@@ -420,64 +409,73 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
                 <Button
                   onClick={claim}
                   disabled={raffleClaimDisabled}
-                  className="tl-snr-action-button"
+                  className="relative tl-snr-action-button"
                 >
-                  Claim Result
+                  <TxButtonLabel status={txStatus} action="claim">
+                    Claim Result
+                  </TxButtonLabel>
                 </Button>
               )}
-              {raffleState === "NOT OPEN" && (
-                <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                  Raffle entry not open
-                </Caption>
-              )}
-              {raffleState === "WAITING ON REVEAL" && (
-                <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                  Cannot claim until the seed has been revealed
-                </Caption>
-              )}
-              {raffleState === "ENTRY PERIOD" &&
-                !inputTokenBalance &&
-                Number(inputTokenBalance) <
-                  Number(raffleData.raffle.inputTokenAmount) && (
-                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                    You do not own enough{" "}
-                    <a
-                      href={nftViewUrl({
-                        chainId,
-                        contractAddress:
-                          raffleData.raffle.inputContractAddress,
-                        tokenId: raffleData.raffle.inputTokenId,
-                      })}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="underline underline-offset-2 tl-snr-link"
-                    >
-                      tokens
-                    </a>{" "}
-                    to enter the raffle
-                  </Caption>
-                )}
-              {raffleState === "ENTRY PERIOD" &&
-                userEntry &&
-                userEntry.entered && (
-                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                    You have already entered the raffle
-                  </Caption>
-                )}
-              {(raffleState === "REVEALED" || raffleState === "CANCELED") &&
-                userEntry &&
-                !userEntry.entered && (
-                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                    You did not enter this raffle
-                  </Caption>
-                )}
-              {(raffleState === "REVEALED" || raffleState === "CANCELED") &&
-                userEntry &&
-                userEntry.claimed && (
-                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                    You have already claimed your result
-                  </Caption>
-                )}
+              <TxStatusSlot
+                status={txStatus}
+                fallback={
+                  <>
+                    {raffleState === "NOT OPEN" && (
+                      <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                        Raffle entry not open
+                      </Caption>
+                    )}
+                    {raffleState === "WAITING ON REVEAL" && (
+                      <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                        Cannot claim until the seed has been revealed
+                      </Caption>
+                    )}
+                    {raffleState === "ENTRY PERIOD" &&
+                      !inputTokenBalance &&
+                      Number(inputTokenBalance) <
+                        Number(raffleData.raffle.inputTokenAmount) && (
+                        <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                          You do not own enough{" "}
+                          <a
+                            href={nftViewUrl({
+                              chainId,
+                              contractAddress:
+                                raffleData.raffle.inputContractAddress,
+                              tokenId: raffleData.raffle.inputTokenId,
+                            })}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="underline underline-offset-2 tl-snr-link"
+                          >
+                            tokens
+                          </a>{" "}
+                          to enter the raffle
+                        </Caption>
+                      )}
+                    {raffleState === "ENTRY PERIOD" &&
+                      userEntry &&
+                      userEntry.entered && (
+                        <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                          You have already entered the raffle
+                        </Caption>
+                      )}
+                    {(raffleState === "REVEALED" || raffleState === "CANCELED") &&
+                      userEntry &&
+                      !userEntry.entered && (
+                        <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                          You did not enter this raffle
+                        </Caption>
+                      )}
+                    {(raffleState === "REVEALED" || raffleState === "CANCELED") &&
+                      userEntry &&
+                      userEntry.claimed && (
+                        <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                          You have already claimed your result
+                        </Caption>
+                      )}
+                  </>
+                }
+              />
             </div>
           </>
         ) : (

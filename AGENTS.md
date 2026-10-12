@@ -72,24 +72,27 @@ Use `readContracts` (plural) to batch multiple calls in one request. Use `readCo
 
 Use `writeContract` and `waitForTransactionReceipt` from `wagmi/actions` — not the `useWriteContract` hook. Writes are plain async functions, not hook-driven.
 
-```ts
+```tsx
 import { switchChain, waitForTransactionReceipt, writeContract } from 'wagmi/actions';
-import { txToast } from '@/lib/utils';
+import { useTxStatus } from '@/hooks/useTxStatus';
+import { TxButtonLabel, TxStatusSlot } from '@/components/TxStatus';
+
+const { status: txStatus, busy: transacting, start: startTx } = useTxStatus();
 
 async function doWrite() {
-  // 1. Ensure correct chain
-  if (chainId !== appChainId) {
-    await switchChain(web3Config, { chainId: appChainId });
-  }
-
-  const tx = txToast();
+  const tx = startTx(); // pass an action key when an embed has several write buttons
   try {
+    // 1. Ensure correct chain (inside the try, so a failed/rejected switch stops here)
+    if (currentChainId !== chainId) {
+      await switchChain(web3Config, { chainId });
+    }
+
     // 2. Submit transaction
     const hash = await writeContract(web3Config, { /* ... */ });
     tx.pending();
 
     // 3. Wait for receipt
-    const receipt = await waitForTransactionReceipt(web3Config, { hash, chainId: appChainId });
+    const receipt = await waitForTransactionReceipt(web3Config, { hash, chainId });
 
     if (receipt.status === 'reverted') {
       tx.error('Transaction reverted, please try again');
@@ -97,18 +100,32 @@ async function doWrite() {
     }
 
     // 4. Handle success (refetch data, update UI, etc.)
-    tx.success('Transaction successful!');
+    tx.success('Minted successfully!');
   } catch (e) {
-    tx.error(e);
+    tx.error(e); // a wallet rejection quietly goes back to idle
   }
 }
+
+// Render
+<Button className="relative ..." disabled={transacting} onClick={doWrite}>
+  <TxButtonLabel status={txStatus}>Mint</TxButtonLabel>
+</Button>
+<TxStatusSlot status={txStatus} fallback={/* disabled-reason caption, if any */} />
 ```
 
-Transaction feedback uses `txToast()` from `lib/utils` (a loading toast that resolves in place to success or error). There is no transaction dialog.
+Transaction feedback is inline and self-evident. Don't use toasts. The repo has no toast library, and there's no transaction dialog.
+- Progress (wallet confirmation, pending, Relay steps) shows on the action button via `TxButtonLabel`.
+- The result (success or a short error from `errorMessage` in `lib/utils`) shows in `TxStatusSlot` under the button(s).
+
+Avoid layout shifts:
+- `TxButtonLabel` overlays the progress on the hidden idle label, so the button never resizes.
+- `TxStatusSlot` always reserves its line, and the embed's disabled-reason caption goes in as its `fallback` rather than as an extra line.
+- When a button has no room for a status line under it (e.g. the inline SIWE button), use `TxButtonLabel`'s `errorLabel`.
+- Reveal dialogs seed fixed-size placeholder cards before fetching metadata.
 
 ### Cross-chain payments
 
-The mint pages let collectors pay with ETH from another chain via [Relay](https://relay.link). `useCrossChainPayment` handles pay-chain selection, balances, quotes, execution, and tracking pending requests. `lib/relay.ts` wraps the Relay SDK client. Pass the encoded mint calldata and value to the hook, and route the write through `executeCrossChain` when `isCrossChain` is true. Cross-chain is only enabled for paid, ETH-priced drops. A mint can finish after the flow ends (a pending payment), so fire the embed's success event from `onPendingSettled` as well as the normal success path. It passes the paying `sender` and the destination receipt (or null).
+The mint pages let collectors pay with ETH from another chain via [Relay](https://relay.link). `useCrossChainPayment` handles pay-chain selection, quotes, execution, and tracking pending requests. `lib/relay.ts` wraps the Relay SDK client. Pass the encoded mint calldata and value to the hook, and route the write through `executeCrossChain` when `isCrossChain` is true. Cross-chain is only enabled for paid, ETH-priced drops. A mint can finish after the flow ends (a pending payment), so fire the embed's success event from `onPendingSettled` as well as the normal success path. It passes the paying `sender` and the destination receipt (or null).
 
 ### General web3 conventions
 

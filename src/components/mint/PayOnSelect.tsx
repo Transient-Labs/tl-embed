@@ -14,8 +14,6 @@ import { ChainIcon } from "@/components/mint/ChainIcon";
 
 export const PayOnSelect = ({
   chains,
-  balances,
-  onOpen,
   payChainId,
   onPayChainChange,
   destinationChainId,
@@ -26,8 +24,6 @@ export const PayOnSelect = ({
   disabled,
 }: {
   chains: PayChain[];
-  balances: Record<number, bigint | null>;
-  onOpen?: () => void;
   payChainId: number;
   onPayChainChange: (chainId: number) => void;
   destinationChainId: number;
@@ -44,6 +40,13 @@ export const PayOnSelect = ({
   const amountOut = quote?.details?.currencyOut?.amount;
   const bridgeFee =
     amountIn && amountOut ? BigInt(amountIn) - BigInt(amountOut) : null;
+  const quoteMessage = !isCrossChain
+    ? "No bridge fee"
+    : quoteError
+      ? quoteError.message
+      : quoteLoading || bridgeFee === null
+        ? "Fetching quote..."
+        : `Bridge fee: ${formatEthDisplay(bridgeFee, 6)} ETH`;
 
   return (
     <div className="flex flex-col gap-y-2 tl-mint-pay-on-section">
@@ -53,7 +56,6 @@ export const PayOnSelect = ({
       <Select
         value={payChainId.toString()}
         onValueChange={(value) => onPayChainChange(Number(value))}
-        onOpenChange={(open) => open && onOpen?.()}
         disabled={disabled || chains.length <= 1}
       >
         <SelectTrigger className="h-12 tl-mint-pay-on-trigger">
@@ -72,39 +74,28 @@ export const PayOnSelect = ({
           </SelectValue>
         </SelectTrigger>
         <SelectContent className="tl-mint-pay-on-content">
-          {chains.map((chain) => {
-            const balance = balances[chain.id];
-            return (
-              <SelectItem
-                key={chain.id}
-                value={chain.id.toString()}
-                className="*:[span]:last:w-full tl-mint-pay-on-item"
-              >
-                <ChainIcon
-                  name={chain.name}
-                  iconUrl={chain.iconUrl}
-                  className="tl-mint-pay-on-chain-icon"
-                />
-                <span className="tl-mint-pay-on-chain-name">{chain.name}</span>
-                {balance !== undefined && balance !== null && (
-                  <span className="ml-auto text-xs text-muted-foreground tl-mint-pay-on-balance">
-                    {formatEthDisplay(balance, 4)} ETH
-                  </span>
-                )}
-              </SelectItem>
-            );
-          })}
+          {chains.map((chain) => (
+            <SelectItem
+              key={chain.id}
+              value={chain.id.toString()}
+              className="tl-mint-pay-on-item"
+            >
+              <ChainIcon
+                name={chain.name}
+                iconUrl={chain.iconUrl}
+                className="tl-mint-pay-on-chain-icon"
+              />
+              <span className="tl-mint-pay-on-chain-name">{chain.name}</span>
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
-      {isCrossChain && (
-        <Caption className="text-muted-foreground leading-normal tl-mint-pay-on-quote">
-          {quoteError
-            ? quoteError.message
-            : quoteLoading || bridgeFee === null
-              ? "Fetching quote..."
-              : `Bridge fee: ${formatEthDisplay(bridgeFee, 6)} ETH`}
+      {/* Always rendered on one line so switching chains doesn't shift the layout */}
+      <div title={quoteMessage} className="min-w-0">
+        <Caption className="text-muted-foreground leading-normal truncate tl-mint-pay-on-quote">
+          {quoteMessage}
         </Caption>
-      )}
+      </div>
     </div>
   );
 };

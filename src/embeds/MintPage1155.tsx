@@ -13,12 +13,11 @@ import {
   mintPageViewUrl,
   mintPhaseToText,
   nftViewUrl,
-  txToast,
   uriToUrl,
 } from "@/lib/utils";
 import { StandardMerkleTree } from "@openzeppelin/merkle-tree";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Address,
   encodeFunctionData,
@@ -37,7 +36,6 @@ import {
 } from "wagmi/actions";
 import { PulseDot } from "@/components/PulseDot";
 import Counter from "@/components/Counter";
-import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -54,7 +52,14 @@ import { useCrossChainPayment } from "@/hooks/useCrossChainPayment";
 import { MintPriceBlock } from "@/components/mint/MintPriceBlock";
 import { PayOnSelect } from "@/components/mint/PayOnSelect";
 import { PendingPaymentNotice } from "@/components/mint/PendingPaymentNotice";
-import { GiftRecipient } from "@/components/mint/GiftRecipient";
+import {
+  GiftRecipient,
+  GiftRecipientStatus,
+} from "@/components/mint/GiftRecipient";
+import { useTxStatus } from "@/hooks/useTxStatus";
+import { TxButtonLabel, TxStatusSlot } from "@/components/TxStatus";
+import { RelayPendingError } from "@/lib/relay";
+import { fetchTokenMetadata, MintedToken } from "@/lib/tokenMetadata";
 
 const PURCHASE_ABI = parseAbi([
   "function purchase(address nftAddress, uint256 tokenId, address recipient, uint256 numberToMint, uint256 presaleNumberCanMint, bytes32[] calldata proof) external payable",
@@ -69,6 +74,7 @@ const MintPage1155Component = ({
   slug,
   refreshInterval,
   viewOnTransient,
+  hideSuccessDialog,
 }: {
   chainId: number;
   contractAddress: string;
@@ -78,17 +84,24 @@ const MintPage1155Component = ({
   slug: string;
   refreshInterval: number;
   viewOnTransient: boolean;
+  hideSuccessDialog: boolean;
 }) => {
   const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
   const openConnectModal = useConnectModal();
   const [numToMint, setNumToMint] = useState(1);
   const [numMinted, setNumMinted] = useState(BigInt(0));
-  const [transacting, setTransacting] = useState(false);
+  const {
+    status: txStatus,
+    busy: transacting,
+    start: startTx,
+    showSuccess,
+    showError,
+    reset: resetTx,
+  } = useTxStatus();
   const [successDialogOpen, setSuccessDialogOpen] = useState(false);
-  const [mintedTokens, setMintedTokens] = useState<
-    { tokenId: number; title: string; imageUri: string }[]
-  >([]);
+  const [mintedTokens, setMintedTokens] = useState<MintedToken[]>([]);
+  const mintRunId = useRef(0);
   const [allowlistInfo, setAllowlistInfo] = useState<AllowlistInfo | null>(
     null,
   );
@@ -98,10 +111,15 @@ const MintPage1155Component = ({
   const [recipientOverride, setRecipientOverride] = useState<Address | null>(
     null,
   );
-  const [giftRecipientInvalid, setGiftRecipientInvalid] = useState(false);
+  const [giftRecipientStatus, setGiftRecipientStatus] =
+    useState<GiftRecipientStatus>("none");
+  // No recipient while a gift address is being resolved or is invalid, so the mint
+  // never silently falls back to the connected wallet
   const recipient = useMemo(() => {
-    return recipientOverride || address;
-  }, [recipientOverride, address]);
+    if (giftRecipientStatus === "none") return address;
+    if (giftRecipientStatus === "valid") return recipientOverride ?? undefined;
+    return undefined;
+  }, [giftRecipientStatus, recipientOverride, address]);
 
   // Fetch stack data
   const stackQueryKey = rpcQueryKeys.mint.stack1155(
@@ -293,7 +311,8 @@ const MintPage1155Component = ({
 
   // Mint button disabled
   const mintButtonMessage = useMemo(() => {
-    if (giftRecipientInvalid) return "Enter a valid recipient address";
+    if (giftRecipientStatus === "invalid")
+      return "Enter a valid recipient address or ENS name";
     if (stack) {
       if (recipient) {
         if (stack.phase === StackPhase.UPCOMING) {
@@ -315,7 +334,7 @@ const MintPage1155Component = ({
     } else {
       return "";
     }
-  }, [numCanMint, recipient, allowlistInfo, stack, giftRecipientInvalid]);
+  }, [numCanMint, recipient, allowlistInfo, stack, giftRecipientStatus]);
 
   // Total value sent with the purchase
   const mintValue = useMemo(() => {
@@ -367,8 +386,6 @@ const MintPage1155Component = ({
     );
   const {
     payChains,
-    balances,
-    loadBalances,
     payChainId,
     setPayChainId,
     isCrossChain,
@@ -387,7 +404,7 @@ const MintPage1155Component = ({
     value: mintValue,
     onPendingSettled: ({ outcome, sender }) => {
       if (outcome === "success") {
-        toast.success("Your mint completed!");
+        showSuccess("Your mint completed!");
         triggerMint1155Event({
           sender,
           chainId,
@@ -396,10 +413,10 @@ const MintPage1155Component = ({
         });
         refetchStack();
       } else if (outcome === "refund") {
-        toast.info("Your mint failed and your ETH was refunded");
+        showError("Your mint didn't go through, your ETH was refunded");
       } else {
-        toast.error(
-          "Your mint failed and could not be refunded automatically, please contact support",
+        showError(
+          "Your mint failed and couldn't be refunded automatically, please contact support",
         );
       }
     },
@@ -413,17 +430,11 @@ const MintPage1155Component = ({
     if (!purchaseArgs) return;
     if (pendingRequestUrl) return;
 
-    if (!isCrossChain && currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx();
     try {
-      setTransacting(true);
+      if (!isCrossChain && currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
 
       // null when a cross-chain mint succeeded but its receipt couldn't be fetched
       let receipt: TransactionReceipt | null;
@@ -449,12 +460,11 @@ const MintPage1155Component = ({
 
       if (receipt?.status === "reverted") {
         tx.error("Transaction reverted, please try again");
-        setTransacting(false);
         return;
       }
 
       // Success
-      tx.success("Transaction successful!");
+      tx.success("Minted successfully!");
       setNumToMint(1);
       triggerMint1155Event({
         sender: address,
@@ -464,42 +474,33 @@ const MintPage1155Component = ({
       });
       refetchStack();
 
-      // open success modal
-      setTransacting(false);
+      // The host relies on the mint event, skip the reveal and its metadata fetch
+      if (hideSuccessDialog) return;
+
+      // New run: invalidate any in-flight metadata fetch from a prior mint
+      const runId = ++mintRunId.current;
+
+      // Seed a placeholder card BEFORE opening the dialog so it keeps its size while
+      // metadata loads
+      setMintedTokens([{ tokenId }]);
       setSuccessDialogOpen(true);
 
-      // get token data
-      const tokenData: { tokenId: number; title: string; imageUri: string }[] =
-        [];
-      const uri = await readContract(web3Config, {
-        address: contractAddress as Address,
-        abi: parseAbi([
-          "function uri(uint256 tokenId) external view returns (string memory)",
-        ]),
-        functionName: "uri",
-        args: [BigInt(tokenId)],
+      fetchTokenMetadata(web3Config, {
         chainId,
+        contractAddress,
+        tokenId,
+        standard: "erc1155",
+      }).then((result) => {
+        if (mintRunId.current !== runId) return; // stale run, ignore
+        setMintedTokens([result]);
       });
-
-      const r = await fetch(uriToUrl(uri));
-
-      if (!r.ok) {
-        toast.warning("Something went wrong when fetching token data");
-        return;
-      }
-
-      const data = await r.json();
-
-      tokenData.push({
-        tokenId: tokenId,
-        title: data.name,
-        imageUri: data.image,
-      });
-
-      setMintedTokens([...tokenData]);
     } catch (e) {
-      setTransacting(false);
-      tx.error(e);
+      // PendingPaymentNotice explains a payment that's still settling
+      if (e instanceof RelayPendingError) {
+        resetTx();
+      } else {
+        tx.error(e);
+      }
     }
   }
 
@@ -582,8 +583,6 @@ const MintPage1155Component = ({
             {crossChainEnabled && (
               <PayOnSelect
                 chains={payChains}
-                balances={balances}
-                onOpen={loadBalances}
                 payChainId={payChainId}
                 onPayChainChange={setPayChainId}
                 destinationChainId={chainId}
@@ -595,9 +594,9 @@ const MintPage1155Component = ({
               />
             )}
             <GiftRecipient
-              onRecipientChange={(address, invalid) => {
+              onRecipientChange={(address, status) => {
                 setRecipientOverride(address);
-                setGiftRecipientInvalid(invalid);
+                setGiftRecipientStatus(status);
               }}
             />
             {address ? (
@@ -605,14 +604,15 @@ const MintPage1155Component = ({
                 disabled={
                   transacting ||
                   !!mintButtonMessage ||
+                  !purchaseArgs ||
                   !!pendingRequestUrl ||
                   (isCrossChain &&
                     (quoteLoading || !!quoteError || totalCost === null))
                 }
-                className="h-12 uppercase tl-mint-button"
+                className="relative h-12 uppercase tl-mint-button"
                 onClick={mint}
               >
-                Mint
+                <TxButtonLabel status={txStatus}>Mint</TxButtonLabel>
               </Button>
             ) : (
               <Button
@@ -624,10 +624,15 @@ const MintPage1155Component = ({
                 Connect Wallet
               </Button>
             )}
-            {recipient && (
+            {/* Kept while a gift recipient is typed or resolved, so it doesn't jump */}
+            {(recipient || giftRecipientStatus !== "none") && (
               <div className="flex justify-start items-center tl-mint-recipient-section">
                 <Caption className="text-[10px] uppercase text-muted-foreground tl-mint-recipient-display">
-                  You are minting to {abbreviateAddress(recipient)}
+                  {recipient
+                    ? `You are minting to ${abbreviateAddress(recipient)}`
+                    : giftRecipientStatus === "resolving"
+                      ? "Looking up recipient..."
+                      : "Waiting for a valid recipient"}
                   {chainName && ` on ${chainName}`}
                 </Caption>
               </div>
@@ -635,42 +640,60 @@ const MintPage1155Component = ({
             {pendingRequestUrl ? (
               <PendingPaymentNotice url={pendingRequestUrl} />
             ) : (
-              mintButtonMessage && (
-                <Caption className="text-destructive text-center tl-mint-disabled-text">
-                  {mintButtonMessage}
-                </Caption>
-              )
+              <TxStatusSlot
+                status={txStatus}
+                fallback={
+                  mintButtonMessage && (
+                    <Caption className="text-destructive text-center tl-mint-disabled-text">
+                      {mintButtonMessage}
+                    </Caption>
+                  )
+                }
+              />
             )}
           </div>
         )}
         {/* Success dialog */}
-        <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
-          <DialogContent className="max-h-[calc(100vh-2rem)] overflow-auto tl-mint-success-dialog-root">
-            <DialogHeader>
-              <DialogTitle>Success</DialogTitle>
-            </DialogHeader>
-            <div className="flex flex-wrap gap-4 justify-center tl-mint-recipient-dialog">
-              {mintedTokens.length > 0 ? (
-                mintedTokens
-                  .sort((a, b) => a.tokenId - b.tokenId)
-                  .map((token) => (
-                    <div className="flex flex-col gap-y-1 w-full tl-mint-success-token-root">
+        {!hideSuccessDialog && (
+          <Dialog open={successDialogOpen} onOpenChange={setSuccessDialogOpen}>
+            <DialogContent className="max-h-[calc(100vh-2rem)] overflow-auto tl-mint-success-dialog-root">
+              <DialogHeader>
+                <DialogTitle>Success</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-wrap gap-4 justify-center tl-mint-recipient-dialog">
+                {mintedTokens.length > 0 ? (
+                  mintedTokens.map((token) => (
+                    <div
+                      key={token.tokenId}
+                      className="flex flex-col gap-y-1 w-full tl-mint-success-token-root"
+                    >
                       <div className="aspect-square w-full flex justify-center rounded-md overflow-hidden items-center border-(length:--border-width) border-input tl-mint-success-token-image">
-                        <img
-                          src={uriToUrl(token.imageUri)}
-                          alt={token.title}
-                          className="w-full h-full object-contain"
-                        />
+                        {token.imageUri ? (
+                          <img
+                            src={uriToUrl(token.imageUri)}
+                            alt={token.title ?? `Token #${token.tokenId}`}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-muted/60 animate-pulse tl-mint-success-token-placeholder" />
+                        )}
                       </div>
                       <div className="mt-1 flex justify-between items-center tl-mint-success-token-text">
-                        <Caption className="tl-mint-success-token-title">
-                          {token.title}
+                        <Caption
+                          className={`tl-mint-success-token-title ${
+                            token.imageUri ? "" : "animate-pulse"
+                          }`}
+                        >
+                          {token.imageUri
+                            ? (token.title ?? `Token #${token.tokenId}`)
+                            : "Loading…"}
                         </Caption>
                         <a
                           href={nftViewUrl({
                             chainId,
                             contractAddress,
                             tokenId: token.tokenId,
+                            viewOnTransient,
                             openSeaRoute: "item",
                           })}
                           target="_blank"
@@ -683,14 +706,15 @@ const MintPage1155Component = ({
                       </div>
                     </div>
                   ))
-              ) : (
-                <Paragraph className="animate-pulse tl-mint-success-loading-text">
-                  Fetching token data...
-                </Paragraph>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
+                ) : (
+                  <Paragraph className="animate-pulse tl-mint-success-loading-text">
+                    Fetching token data...
+                  </Paragraph>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </Wrapper>
       {/* Countdown Timer */}
       {countdownTimestamp && (
@@ -736,6 +760,7 @@ export const MintPage1155 = ({
   slug,
   refreshInterval,
   viewOnTransient = true,
+  hideSuccessDialog = false,
 }: {
   chainId: number;
   contractAddress: string;
@@ -745,6 +770,7 @@ export const MintPage1155 = ({
   slug: string;
   refreshInterval: number;
   viewOnTransient?: boolean;
+  hideSuccessDialog?: boolean;
 }) => {
   return (
     <Component lazyPlaceholderClassName="min-h-56">
@@ -757,6 +783,7 @@ export const MintPage1155 = ({
         slug={slug}
         refreshInterval={refreshInterval}
         viewOnTransient={viewOnTransient}
+        hideSuccessDialog={hideSuccessDialog}
       />
     </Component>
   );

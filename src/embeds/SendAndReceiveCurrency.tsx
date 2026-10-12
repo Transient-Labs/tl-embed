@@ -14,7 +14,8 @@ import { Caption, Paragraph } from "@/components/ui/typography";
 import { Button } from "@/components/ui/button";
 import { useConnectModal } from "@/components/TLContext";
 import { Component } from "@/components/Component";
-import { toast } from "sonner";
+import { useTxStatus } from "@/hooks/useTxStatus";
+import { TxButtonLabel, TxStatusSlot } from "@/components/TxStatus";
 import { triggerSNRCurrencyRedemption } from "@/lib/events";
 import { Wrapper } from "@/components/Wrapper";
 import Counter from "@/components/Counter";
@@ -22,7 +23,7 @@ import {
   abbreviateAddress,
   chainIdToBlockExplorer,
   nftViewUrl,
-  txToast,
+  
 } from "@/lib/utils";
 import { useSharedRpcPolling } from "@/hooks/useSharedRpcPolling";
 import { rpcQueryKeys } from "@/lib/rpcQueryKeys";
@@ -41,7 +42,11 @@ const SendAndReceiveCurrencyComponent = ({
   const { address, chainId: currentChainId } = useAccount();
   const openConnectModal = useConnectModal();
   const [numRedemptions, setNumRedemptions] = useState(1);
-  const [transacting, setTransacting] = useState(false);
+  const {
+    status: txStatus,
+    busy: transacting,
+    start: startTx,
+  } = useTxStatus();
 
   const redemptionQueryKey = rpcQueryKeys.redemption(
     "currency",
@@ -162,17 +167,11 @@ const SendAndReceiveCurrencyComponent = ({
     if (!address) return;
     if (!redemptionData) return;
 
-    if (currentChainId !== chainId) {
-      try {
-        await switchChain(web3Config, { chainId });
-      } catch {
-        toast.error("Something when wrong when trying to switch chains");
-      }
-    }
-
-    const tx = txToast();
+    const tx = startTx();
     try {
-      setTransacting(true);
+      if (currentChainId !== chainId) {
+        await switchChain(web3Config, { chainId });
+      }
       const txHash = await writeContract(web3Config, {
         address: redemptionData.inputContractAddress as Address,
         abi: parseAbi([
@@ -196,12 +195,10 @@ const SendAndReceiveCurrencyComponent = ({
         chainId,
       });
 
-      setTransacting(false);
-
       if (status === "reverted") {
         tx.error("Transaction reverted, please try again");
       } else {
-        tx.success("Transaction succeeded!");
+        tx.success("Redeemed successfully!");
         triggerSNRCurrencyRedemption({
           sender: address,
           chainId,
@@ -212,7 +209,6 @@ const SendAndReceiveCurrencyComponent = ({
         setNumRedemptions(1);
       }
     } catch (e) {
-      setTransacting(false);
       tx.error(e);
     }
   }
@@ -361,15 +357,20 @@ const SendAndReceiveCurrencyComponent = ({
                 <Button
                   onClick={redeem}
                   disabled={redemptionDisabled}
-                  className="tl-snr-action-button"
+                  className="relative tl-snr-action-button"
                 >
-                  Redeem
+                  <TxButtonLabel status={txStatus}>Redeem</TxButtonLabel>
                 </Button>
-                {redemptionDisabledText.length > 0 && (
-                  <Caption className="text-destructive tl-snr-redemption-disabled-text">
-                    {redemptionDisabledText}
-                  </Caption>
-                )}
+                <TxStatusSlot
+                  status={txStatus}
+                  fallback={
+                    redemptionDisabledText.length > 0 && (
+                      <Caption className="text-destructive tl-snr-redemption-disabled-text">
+                        {redemptionDisabledText}
+                      </Caption>
+                    )
+                  }
+                />
               </div>
             </>
           )}

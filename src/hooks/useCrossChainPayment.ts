@@ -15,7 +15,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Address, Hex, TransactionReceipt } from "viem";
 import { useAccount, useConfig } from "wagmi";
 import {
-  getBalance,
   getTransactionReceipt,
   getWalletClient,
   switchChain,
@@ -101,46 +100,6 @@ export function useCrossChainPayment({
     staleTime: Infinity,
     enabled,
   });
-
-  // ETH balance on each pay chain, informational only and fetched when the chain picker opens
-  const [balancesRequested, setBalancesRequested] = useState(false);
-  const {
-    data: balances,
-    dataUpdatedAt: balancesUpdatedAt,
-    refetch: refetchBalances,
-  } = useQuery({
-    queryKey: [
-      "relay",
-      "balances",
-      address?.toLowerCase(),
-      payChains?.map((c) => c.id),
-    ],
-    queryFn: async () => {
-      const entries = await Promise.all(
-        payChains!.map(async (chain) => {
-          try {
-            const { value } = await getBalance(web3Config, {
-              address: address!,
-              chainId: chain.id,
-            });
-            return [chain.id, value] as const;
-          } catch {
-            return [chain.id, null] as const;
-          }
-        }),
-      );
-      return Object.fromEntries(entries) as Record<number, bigint | null>;
-    },
-    enabled: enabled && balancesRequested && !!address && !!payChains,
-  });
-
-  function loadBalances() {
-    if (!balancesRequested) {
-      setBalancesRequested(true);
-    } else if (Date.now() - balancesUpdatedAt > 30_000) {
-      refetchBalances();
-    }
-  }
 
   // Quote for display purposes; a fresh quote is always fetched before executing
   const {
@@ -245,8 +204,6 @@ export function useCrossChainPayment({
 
   return {
     payChains: payChains ?? [],
-    balances: balances ?? {},
-    loadBalances,
     payChainId,
     setPayChainId,
     isCrossChain,
