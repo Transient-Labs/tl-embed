@@ -68,7 +68,7 @@ jobs:
         if: steps.version_check.outputs.continue == 'true'
         run: npm publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
 
       - name: Tag this version
         if: steps.version_check.outputs.continue == 'true'
