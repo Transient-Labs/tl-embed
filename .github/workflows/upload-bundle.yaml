@@ -8,6 +8,9 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version tag and create the release
+      packages: write # publish the npm package to GitHub Packages
 
     steps:
       - name: Checkout code
@@ -51,6 +54,21 @@ jobs:
         env:
           BUNNY_ACCESS_KEY: ${{ secrets.BUNNY_ACCESS_KEY }}
           BUNNY_STORAGE_ZONE: transientlabs
+
+      - name: Set up Node for GitHub Packages
+        if: steps.version_check.outputs.continue == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@transient-labs'
+
+      # prepack runs build:lib
+      - name: Publish npm package to GitHub Packages
+        if: steps.version_check.outputs.continue == 'true'
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
 
       - name: Tag this version
         if: steps.version_check.outputs.continue == 'true'

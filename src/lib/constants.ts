@@ -1,7 +1,21 @@
 import { TLConfig } from "./types";
 
-export const config: TLConfig | undefined = window.tlConfig;
-export const isTestnetMode = config?.testnet ?? false;
+// Set by TLProvider when the components run inside a host app; standalone embeds read window.tlConfig.
+// Read lazily so importing this module doesn't touch window (e.g. during server rendering).
+let configOverride: TLConfig | undefined;
+
+export function setConfig(next: TLConfig | undefined) {
+  configOverride = next;
+}
+
+export function getConfig(): TLConfig | undefined {
+  if (configOverride) return configOverride;
+  return typeof window === "undefined" ? undefined : window.tlConfig;
+}
+
+export function isTestnetMode() {
+  return getConfig()?.testnet ?? false;
+}
 
 export const knownPhrases = [
   {

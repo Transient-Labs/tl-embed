@@ -1,4 +1,3 @@
-import { web3Config } from "@/components/Web3Provider";
 import { isTestnetMode } from "@/lib/constants";
 import {
   executeMint,
@@ -14,7 +13,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Address, Hex, TransactionReceipt } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useConfig } from "wagmi";
 import {
   getBalance,
   getTransactionReceipt,
@@ -46,6 +45,8 @@ export function useCrossChainPayment({
   value: bigint;
   onPendingSettled?: (result: PendingSettledResult) => void;
 }) {
+  const web3Config = useConfig();
+  const { chains } = web3Config;
   const { address, chainId: currentChainId } = useAccount();
   const [payChainId, setPayChainId] = useState(destinationChainId);
   const isCrossChain = enabled && payChainId !== destinationChainId;
@@ -89,8 +90,14 @@ export function useCrossChainPayment({
 
   // Chains the user can pay on
   const { data: payChains } = useQuery({
-    queryKey: ["relay", "payChains", isTestnetMode, destinationChainId],
-    queryFn: () => getPayChains(destinationChainId),
+    queryKey: [
+      "relay",
+      "payChains",
+      isTestnetMode(),
+      chains.map((chain) => chain.id),
+      destinationChainId,
+    ],
+    queryFn: () => getPayChains(chains, destinationChainId),
     staleTime: Infinity,
     enabled,
   });
@@ -153,6 +160,7 @@ export function useCrossChainPayment({
     ],
     queryFn: () =>
       getMintQuote({
+        chains,
         user: address!,
         originChainId: payChainId,
         destinationChainId,
@@ -197,6 +205,7 @@ export function useCrossChainPayment({
 
     onProgress("Fetching latest quote...");
     const freshQuote = await getMintQuote({
+      chains,
       user: address,
       originChainId: payChainId,
       destinationChainId,
@@ -210,6 +219,7 @@ export function useCrossChainPayment({
     let hash: Hex | null;
     try {
       hash = await executeMint({
+        chains,
         quote: freshQuote,
         wallet,
         destinationChainId,

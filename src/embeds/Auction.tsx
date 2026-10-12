@@ -1,4 +1,3 @@
-import { web3Config } from "@/components/Web3Provider";
 import { Address, ListingType, RpcUrls } from "@/lib/types";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +10,7 @@ import {
   parseEther,
   zeroAddress,
 } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useConfig } from "wagmi";
 import {
   getPublicClient,
   readContract,
@@ -24,7 +23,7 @@ import { Caption, Title3, Paragraph } from "@/components/ui/typography";
 import { AddressDisplay } from "@/components/AddressDisplay";
 import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
-import { useModal } from "connectkit";
+import { useConnectModal } from "@/components/TLContext";
 import { Component } from "@/components/Component";
 import { marketplaceName, nftViewUrl, txToast } from "@/lib/utils";
 import { SquareArrowOutUpRightIcon } from "lucide-react";
@@ -37,7 +36,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { config } from "@/lib/constants";
+import { getConfig } from "@/lib/constants";
 import {
   triggerAuctionBidEvent,
   triggerAuctionSettleEvent,
@@ -102,9 +101,10 @@ const AuctionComponent = ({
     }
   }, [chainId]);
   const hasAuctionHistoryRpc =
-    !!chainRpcUrlKey && !!config?.rpcUrls?.[chainRpcUrlKey];
+    !!chainRpcUrlKey && !!getConfig()?.rpcUrls?.[chainRpcUrlKey];
+  const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
-  const { setOpen: openCkModal } = useModal();
+  const openConnectModal = useConnectModal();
   const [open, setOpen] = useState(false);
   const [bidInput, setBidInput] = useState("");
   const [transacting, setTransacting] = useState(false);
@@ -625,7 +625,7 @@ const AuctionComponent = ({
         ) : ["LIVE", "ENDED"].includes(saleState) ? (
           <Button
             onClick={() => {
-              openCkModal(true);
+              openConnectModal();
             }}
             className="tl-auction-connect-button"
           >

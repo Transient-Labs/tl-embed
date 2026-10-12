@@ -12,6 +12,7 @@ This repo uses React + Vite to build custom html components for Transient Web3 i
 - Package manager: **Bun** (do not use `npm`, `yarn`, or `pnpm`; the repo ships a `bun.lock`)
 - Install deps: `bun install`
 - Dev server: `bun run dev`
+- Builds: `bun run build` (web components for the CDN, entry `src/main.tsx`) and `bun run build:lib` (npm package of React components, entry `src/index.ts`, config `vite.lib.config.ts`, output `dist-lib/`)
 
 ## Project structure
 
@@ -21,7 +22,8 @@ This repo uses React + Vite to build custom html components for Transient Web3 i
 - `components/mint/` — pieces shared by the mint pages (price block, "Pay on" selector, gift recipient, pending payment notice)
 - `hooks/` — shared hooks (`useSharedRpcPolling`, `useCrossChainPayment`)
 - `lib/` — config and utilities (`relay.ts` wraps the Relay SDK, `rpcQueryKeys.ts` holds query keys for polled reads)
-- `embeds/` — individual components that become custom components
+- `embeds/` — individual components that become custom components (and are exported from `src/index.ts` for the npm package)
+- `theme.css` — shipped with the npm package: tokens host apps need beyond shadcn's
 
 ## Styling conventions
 
@@ -33,18 +35,24 @@ This repo uses React + Vite to build custom html components for Transient Web3 i
 
 ## Web3
 
-- Wallet connection uses ConnectKit + Wagmi.
-- Configure app name, WalletConnect project ID, chains, and RPC URLs in `components/Web3Provider.tsx`.
+- Wallet connection uses ConnectKit + Wagmi when standalone. Configure app name, WalletConnect project ID, chains, and RPC URLs in `components/Web3Provider.tsx`.
+- Embeds can also run inside a host app's own `WagmiProvider` (wrapped in `TLProvider`), which is how the npm package is used. `Component` uses the host provider when there is one, otherwise the standalone provider that `main.tsx` registers. ConnectKit is only imported by `Web3Provider` and the `ConnectButton` embed so it stays out of the npm package, and embeds must never import a wagmi config or ConnectKit directly:
+  - get the active config with `const web3Config = useConfig()` from `wagmi`
+  - open the connect modal with `useConnectModal()` from `components/TLContext` (never ConnectKit's `useModal`)
+  - read settings with `getConfig()` / `isTestnetMode()` from `lib/constants` (never `window.tlConfig` at module scope)
+- `host.html` (dev only) renders an embed inside a plain wagmi host app for testing host mode.
 
 ### Reading from the blockchain
 
 Use wagmi **action functions** (`readContract`, `readContracts` from `wagmi/actions`) rather than wagmi React hooks. Wrap them in `@tanstack/react-query`'s `useQuery` for caching. For polled reads, use a key from `rpcQueryKeys` and `useSharedRpcPolling` instead of `refetchInterval`. It dedupes polling across embeds and pauses when the embed is off screen or the tab is hidden:
 
 ```ts
+import { useConfig } from 'wagmi';
 import { readContract, readContracts } from 'wagmi/actions';
 import { useSharedRpcPolling } from '@/hooks/useSharedRpcPolling';
 import { rpcQueryKeys } from '@/lib/rpcQueryKeys';
 
+const web3Config = useConfig();
 const queryKey = rpcQueryKeys.mint.stack1155(chainId, contractAddress, tokenId, mintContractAddress);
 const { data, refetch } = useQuery({
   queryKey,
@@ -104,6 +112,6 @@ The mint pages let collectors pay with ETH from another chain via [Relay](https:
 
 ### General web3 conventions
 
-- Always pass the shared `web3Config` as the first argument to all wagmi action functions.
+- Always pass the active `web3Config` (from `useConfig()`) as the first argument to all wagmi action functions.
 - Always pass `chainId` in contract call configs to ensure you're reading/writing on the correct chain.
 - Before any write, check that the user's wallet is on the expected chain and call `switchChain` if not.

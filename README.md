@@ -109,6 +109,69 @@ etc.). Use only the elements you need — you don't have to include all of them.
 </body>
 ```
 
+## Using in a React app with its own wagmi
+
+If your app already has its own wagmi setup (Next.js, Vite, etc.), install the
+package and render the React components inside your `WagmiProvider` instead of
+loading the web components. They use your wagmi config, so wallet state is shared
+with the rest of your app and your own connect button. ConnectKit is not included.
+
+The package is published privately to GitHub Packages. Add an `.npmrc` to your app
+with a GitHub token that has `read:packages`:
+
+```
+@transient-labs:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=<token>
+```
+
+```sh
+bun add @transient-labs/tl-embeds
+```
+
+Peer dependencies: `react` 19, `wagmi` 2, `viem` 2, `@tanstack/react-query` 5 and
+`sonner` 2.
+
+A new version is published (alongside the CDN bundle) whenever `version` in
+`package.json` is bumped on `main`.
+
+```tsx
+"use client";
+import { MintPage721, TLProvider } from "@transient-labs/tl-embeds";
+
+// Inside your app's WagmiProvider + QueryClientProvider
+<TLProvider
+  config={{ testnet: false }}           // only `testnet` and `rpcUrls` apply here
+  onConnectWallet={openConnectModal}    // opens your app's connect modal
+  renderToaster={false}                 // if your app already renders sonner's <Toaster />
+>
+  <MintPage721
+    chainId={8453}
+    contractAddress="0x..."
+    mintContractAddress="0x..."
+    allowlistUrl=""
+    slug=""
+    refreshInterval={10000}
+  />
+</TLProvider>
+```
+
+- Your wagmi config must include the chain the component is on. For cross-chain
+  minting, the "Pay on" options are your config's chains that Relay supports.
+- Props are the camelCase versions of the inputs below.
+- `<tl-connect-button>` has no React equivalent here, use your app's own connect button.
+
+**Styling (Tailwind v4 + shadcn/ui).** The package ships no compiled CSS. The
+components use your shadcn theme tokens (`--primary`, `--border`, `--radius`, ...),
+so they match your app automatically. Add this to your global CSS after
+`@import "tailwindcss";`:
+
+```css
+@import "@transient-labs/tl-embeds/theme.css";                 /* the few tokens shadcn doesn't define */
+@source "../node_modules/@transient-labs/tl-embeds/dist-lib";  /* path from this CSS file to the package */
+```
+
+The `tl-*` override classes below work the same way.
+
 ## Component Inputs
 
 Use kebab-case attributes in HTML. For example, the React prop `chainId` is the

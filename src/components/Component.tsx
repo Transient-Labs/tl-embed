@@ -1,7 +1,11 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
-import { Web3Provider } from "./Web3Provider";
+import { ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { WagmiContext } from "wagmi";
+import { getStandaloneProvider } from "./standaloneProvider";
 import { RpcViewportContext } from "./RpcViewport";
-import { config } from "@/lib/constants";
+import { useTLContext } from "./TLContext";
+import { getConfig } from "@/lib/constants";
+import { queryClient } from "@/lib/queryClient";
 import { Toaster } from "./ui/sonner";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +23,16 @@ export const Component = ({
   lazyRootMargin?: string;
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
+  // Inside a host app's WagmiProvider, use its config and wallet state and leave theming to the host
+  const isHosted = !!useContext(WagmiContext);
+  const StandaloneProvider = getStandaloneProvider();
+  if (!isHosted && !StandaloneProvider) {
+    throw new Error(
+      "tl-embeds: components must be rendered inside a WagmiProvider (and TLProvider)",
+    );
+  }
+  const tlContext = useTLContext();
+  const mode = isHosted ? undefined : getConfig()?.mode || "light";
   const [renderToaster, setRenderToaster] = useState(false);
   const [hasEverEnteredView, setHasEverEnteredView] = useState(!lazyMount);
   const [isNearViewport, setIsNearViewport] = useState(!lazyMount);
@@ -26,19 +40,19 @@ export const Component = ({
   useEffect(() => {
     // dark/light mode
     const body = document.body;
-    const mode = config?.mode || "light";
-
-    if (!body.classList.contains(mode)) {
+    if (mode && !body.classList.contains(mode)) {
       body.classList.add(mode);
     }
 
     // add toaster
-    setTimeout(() => {
+    if (tlContext?.renderToaster === false) return;
+    const timeout = setTimeout(() => {
       if (!document.getElementById("tl-toaster")) {
         setRenderToaster(true);
       }
     }, Math.random() * 500);
-  }, []);
+    return () => clearTimeout(timeout);
+  }, [mode, tlContext?.renderToaster]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -64,12 +78,19 @@ export const Component = ({
   }, [lazyRootMargin]);
 
   return (
-    <div ref={rootRef} className={`${config?.mode || "light"} w-full tl-root`}>
+    <div ref={rootRef} className={cn(mode, "w-full tl-root")}>
       {hasEverEnteredView ? (
         <RpcViewportContext.Provider value={isNearViewport}>
-          <Web3Provider sendWalletEvents={sendWalletEvents}>
-            {children}
-          </Web3Provider>
+          {/* Always our own QueryClient, shared RPC polling refetches through it */}
+          <QueryClientProvider client={queryClient}>
+            {isHosted || !StandaloneProvider ? (
+              children
+            ) : (
+              <StandaloneProvider sendWalletEvents={sendWalletEvents}>
+                {children}
+              </StandaloneProvider>
+            )}
+          </QueryClientProvider>
         </RpcViewportContext.Provider>
       ) : (
         <div

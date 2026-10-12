@@ -1,9 +1,8 @@
-import { web3Config } from "@/components/Web3Provider";
 import { Address } from "@/lib/types";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { parseAbi, zeroAddress, zeroHash } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useConfig } from "wagmi";
 import {
   readContract,
   readContracts,
@@ -15,7 +14,7 @@ import dayjs from "dayjs";
 import { Caption, Paragraph } from "@/components/ui/typography";
 import { CountdownTimer } from "@/components/Countdown";
 import { Button } from "@/components/ui/button";
-import { useModal } from "connectkit";
+import { useConnectModal } from "@/components/TLContext";
 import { Component } from "@/components/Component";
 import { toast } from "sonner";
 import {
@@ -36,8 +35,9 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
   raffleContractAddress: string;
   refreshInterval: number;
 }) => {
+  const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
-  const { setOpen: openCkModal } = useModal();
+  const openConnectModal = useConnectModal();
   const [transacting, setTransacting] = useState(false);
 
   const raffleQueryKey = rpcQueryKeys.raffle.details(
@@ -483,7 +483,7 @@ const SendAndReceiveERC1155TLRaffleComponent = ({
         ) : (
           <Button
             variant="outline"
-            onClick={() => openCkModal(true)}
+            onClick={() => openConnectModal()}
             className="tl-snr-connect-button"
           >
             Connect Wallet
