@@ -92,7 +92,6 @@ const MintPage1155Component = ({
   const { address, chainId: currentChainId } = useAccount();
   const openConnectModal = useConnectModal();
   const [numToMint, setNumToMint] = useState(1);
-  const [numMinted, setNumMinted] = useState(BigInt(0));
   const {
     status: txStatus,
     busy: transacting,
@@ -195,28 +194,42 @@ const MintPage1155Component = ({
     }
   }, []);
 
-  async function getNumberMinted(recipientAddress: Address) {
-    const data = await readContract(web3Config, {
-      address: mintContractAddress as Address,
-      abi: parseAbi([
-        "function getNumberMinted(address nftAddress, uint256 tokenId, address recipient) external view returns (uint256)",
-      ]),
-      functionName: "getNumberMinted",
-      args: [contractAddress as Address, BigInt(tokenId), recipientAddress],
-      chainId,
-    });
-
-    setNumMinted(data);
-  }
-
   // Get number minted
+  const { data: numMintedData, refetch: refetchNumMinted } = useQuery({
+    queryKey: rpcQueryKeys.mint.numberMinted1155(
+      chainId,
+      contractAddress,
+      tokenId,
+      mintContractAddress,
+      recipient,
+    ),
+    queryFn: async () => {
+      return await readContract(web3Config, {
+        address: mintContractAddress as Address,
+        abi: parseAbi([
+          "function getNumberMinted(address nftAddress, uint256 tokenId, address recipient) external view returns (uint256)",
+        ]),
+        functionName: "getNumberMinted",
+        args: [contractAddress as Address, BigInt(tokenId), recipient!],
+        chainId,
+      });
+    },
+    enabled: !!recipient,
+  });
+  const numMinted = (recipient && numMintedData) || BigInt(0);
+
+  // Every mint lowers supply, so re-read the count when it changes. This covers our
+  // own mints, mints from elsewhere, and a stale read right after the receipt
+  const supply = stack?.data.supply;
+  const prevSupply = useRef(supply);
   useEffect(() => {
-    if (recipient) {
-      getNumberMinted(recipient);
-    } else {
-      setNumMinted(BigInt(0));
+    // Skip the first load, the query fetches on its own
+    if (prevSupply.current !== undefined && supply !== prevSupply.current) {
+      // refetch ignores `enabled`, so guard on the recipient
+      if (recipient) refetchNumMinted();
     }
-  }, [recipient, stack?.data.supply]);
+    prevSupply.current = supply;
+  }, [supply, recipient, refetchNumMinted]);
 
   // Get allowlist info
   useEffect(() => {

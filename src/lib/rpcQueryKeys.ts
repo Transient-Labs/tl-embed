@@ -90,6 +90,40 @@ export const rpcQueryKeys = {
         addressKey(contractAddress),
         tokenId,
       ] as const,
+    numberMinted721: (
+      chainId: number,
+      contractAddress: string,
+      mintContractAddress: string,
+      recipient?: string,
+    ) =>
+      [
+        "rpc",
+        "mint",
+        "erc721",
+        "numberMinted",
+        chainId,
+        addressKey(mintContractAddress),
+        addressKey(contractAddress),
+        addressKey(recipient),
+      ] as const,
+    numberMinted1155: (
+      chainId: number,
+      contractAddress: string,
+      tokenId: number,
+      mintContractAddress: string,
+      recipient?: string,
+    ) =>
+      [
+        "rpc",
+        "mint",
+        "erc1155",
+        "numberMinted",
+        chainId,
+        addressKey(mintContractAddress),
+        addressKey(contractAddress),
+        tokenId,
+        addressKey(recipient),
+      ] as const,
   },
   redemption: (
     type: "currency" | "erc1155tl" | "erc721tl",
