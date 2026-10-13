@@ -50,6 +50,7 @@ const WebMintPage721 = r2wc(MintPage721, {
     refreshInterval: "number",
     viewOnTransient: "boolean",
     hideSuccessDialog: "boolean",
+    mintedOffset: "number",
   },
 });
 
@@ -64,6 +65,7 @@ const WebMintPage1155 = r2wc(MintPage1155, {
     refreshInterval: "number",
     viewOnTransient: "boolean",
     hideSuccessDialog: "boolean",
+    mintedOffset: "number",
   },
 });
 

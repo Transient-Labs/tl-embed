@@ -217,6 +217,7 @@ values.
 | `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
 | `view-on-transient` | boolean | No | `true` | Link to Transient instead of OpenSea, for both the "View on" link and the "View" links in the post-mint dialog. Testnet mode always links to Transient. |
 | `hide-success-dialog` | boolean | No | `false` | Skip the post-mint reveal dialog and its token metadata lookup. Listen for the mint event instead (see [Custom Events](#custom-events)). Set it as `hide-success-dialog="true"`; a bare attribute reads as false. |
+| `minted-offset` | number | No | `0` | Tokens minted outside the drop (e.g. preminted). Added to both the minted count and the total in the supply line, so a 90-token drop with `minted-offset="10"` shows `10/100 minted`. Display only; mint limits still come from the drop. |
 
 ### `<tl-mint-page-1155>`
 
@@ -231,6 +232,7 @@ values.
 | `refresh-interval` | number | Yes | - | Polling interval in milliseconds. |
 | `view-on-transient` | boolean | No | `true` | Link to Transient instead of OpenSea, for both the "View on" link and the "View" links in the post-mint dialog. Testnet mode always links to Transient. |
 | `hide-success-dialog` | boolean | No | `false` | Skip the post-mint reveal dialog and its token metadata lookup. Listen for the mint event instead (see [Custom Events](#custom-events)). Set it as `hide-success-dialog="true"`; a bare attribute reads as false. |
+| `minted-offset` | number | No | `0` | Tokens minted outside the drop (e.g. preminted). Added to both the minted count and the total in the supply line, so a 90-token drop with `minted-offset="10"` shows `10/100 minted`. Display only; mint limits still come from the drop. |
 
 #### Cross-chain minting
 

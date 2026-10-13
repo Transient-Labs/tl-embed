@@ -75,6 +75,7 @@ const MintPage721Component = ({
   refreshInterval,
   viewOnTransient,
   hideSuccessDialog,
+  mintedOffset,
 }: {
   chainId: number;
   contractAddress: string;
@@ -84,6 +85,7 @@ const MintPage721Component = ({
   refreshInterval: number;
   viewOnTransient: boolean;
   hideSuccessDialog: boolean;
+  mintedOffset: number;
 }) => {
   const web3Config = useConfig();
   const { address, chainId: currentChainId } = useAccount();
@@ -547,6 +549,11 @@ const MintPage721Component = ({
     );
   }
 
+  // tokens minted outside the drop (e.g. preminted), added to the supply display only
+  const displayOffset = BigInt(
+    Number.isSafeInteger(mintedOffset) && mintedOffset > 0 ? mintedOffset : 0,
+  );
+
   return stack ? (
     <>
       {/* Info Section */}
@@ -559,10 +566,14 @@ const MintPage721Component = ({
             {mintPhaseToText(stack.phase)}
           </Caption>
           <Caption className="text-accent-foreground tl-mint-supply">
-            {(stack.data.initialSupply - stack.data.supply).toString()}
-            {stack.data.initialSupply.toString().length > 6
+            {(
+              stack.data.initialSupply -
+              stack.data.supply +
+              displayOffset
+            ).toString()}
+            {(stack.data.initialSupply + displayOffset).toString().length > 6
               ? ""
-              : `/${stack.data.initialSupply.toString()}`}{" "}
+              : `/${(stack.data.initialSupply + displayOffset).toString()}`}{" "}
             minted
           </Caption>
         </div>
@@ -791,6 +802,7 @@ export const MintPage721 = ({
   refreshInterval,
   viewOnTransient = true,
   hideSuccessDialog = false,
+  mintedOffset = 0,
 }: {
   chainId: number;
   contractAddress: string;
@@ -800,6 +812,7 @@ export const MintPage721 = ({
   refreshInterval: number;
   viewOnTransient?: boolean;
   hideSuccessDialog?: boolean;
+  mintedOffset?: number;
 }) => {
   return (
     <Component lazyPlaceholderClassName="min-h-56">
@@ -812,6 +825,7 @@ export const MintPage721 = ({
         refreshInterval={refreshInterval}
         viewOnTransient={viewOnTransient}
         hideSuccessDialog={hideSuccessDialog}
+        mintedOffset={mintedOffset}
       />
     </Component>
   );
