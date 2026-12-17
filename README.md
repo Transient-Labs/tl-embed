@@ -133,8 +133,9 @@ bun add @transientlabs/tl-embeds
 
 Peer dependencies: `react` 19, `wagmi` 2, `viem` 2 and `@tanstack/react-query` 5.
 
-A new version, including the web component bundle, is published to npm when a
-GitHub release tagged `v<version>` is published.
+A new version, including the web component bundle, is staged on npm when a GitHub
+release tagged `v<version>` is published, and goes live once a maintainer approves
+it (`npm stage list`, then `npm stage approve <stage-id>`).
 
 ```tsx
 "use client";
