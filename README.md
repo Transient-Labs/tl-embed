@@ -60,14 +60,21 @@ flow.
       }
     }
   </script>
-  <script type="module" src="https://cdn.transientlabs.xyz/embeds/v[version]/index.js"></script>
-  <link rel="stylesheet" href="https://cdn.transientlabs.xyz/embeds/v[version]/index.css">
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@transientlabs/tl-embeds@[version]/dist/cdn/index.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@transientlabs/tl-embeds@[version]/dist/cdn/index.css">
 </head>
 ```
 
-The same files are in the npm package, so any npm CDN serves them too, e.g.
-`https://cdn.jsdelivr.net/npm/@transientlabs/tl-embeds@[version]/dist/cdn/index.js`
-(and `index.css`).
+Replace `[version]` with an exact version, e.g. `1.15.0` (see
+[npm](https://www.npmjs.com/package/@transientlabs/tl-embeds) for the latest).
+Pin it rather than using a range like `@1`: a range picks up new releases on its
+own, while a pinned version never changes, so it is also safe to use with
+[Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity).
+
+The bundle ships in the npm package (`dist/cdn/`), so any npm CDN can serve it
+(jsDelivr above, or `https://unpkg.com/@transientlabs/tl-embeds@[version]/dist/cdn/index.js`),
+or you can copy those files to your own host. Versions up to 1.14.1 also remain
+at `https://cdn.transientlabs.xyz/embeds/v[version]/index.js`.
 
 ### 2. Add the elements you want (in the `<body>`)
 
@@ -126,8 +133,8 @@ bun add @transientlabs/tl-embeds
 
 Peer dependencies: `react` 19, `wagmi` 2, `viem` 2 and `@tanstack/react-query` 5.
 
-A new version is published to npm (alongside the CDN bundle) whenever `version`
-in `package.json` is bumped on `main`.
+A new version, including the web component bundle, is published to npm when a
+GitHub release tagged `v<version>` is published.
 
 ```tsx
 "use client";
