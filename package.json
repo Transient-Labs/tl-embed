@@ -1,6 +1,6 @@
 {
   "name": "@transientlabs/tl-embeds",
-  "version": "1.15.0",
+  "version": "1.15.1",
   "description": "Drop-in Web3 building blocks (auctions, mints, send and receive) as web components and React components.",
   "license": "MIT",
   "keywords": [
