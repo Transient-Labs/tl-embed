@@ -4,8 +4,8 @@
  * this file only adds the few tokens shadcn doesn't define.
  *
  * In the host's global CSS, after `@import "tailwindcss";`:
- *   @import "@transient-labs/tl-embeds/theme.css";
- *   @source "../node_modules/@transient-labs/tl-embeds/dist-lib";
+ *   @import "@transientlabs/tl-embeds/theme.css";
+ *   @source "../node_modules/@transientlabs/tl-embeds/dist-lib";
  */
 
 :root {

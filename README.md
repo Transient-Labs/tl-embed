@@ -66,7 +66,7 @@ flow.
 ```
 
 The same files are in the npm package, so any npm CDN serves them too, e.g.
-`https://cdn.jsdelivr.net/npm/@transient-labs/tl-embeds@[version]/dist/cdn/index.js`
+`https://cdn.jsdelivr.net/npm/@transientlabs/tl-embeds@[version]/dist/cdn/index.js`
 (and `index.css`).
 
 ### 2. Add the elements you want (in the `<body>`)
@@ -121,7 +121,7 @@ loading the web components. They use your wagmi config, so wallet state is share
 with the rest of your app and your own connect button. ConnectKit is not included.
 
 ```sh
-bun add @transient-labs/tl-embeds
+bun add @transientlabs/tl-embeds
 ```
 
 Peer dependencies: `react` 19, `wagmi` 2, `viem` 2 and `@tanstack/react-query` 5.
@@ -131,7 +131,7 @@ in `package.json` is bumped on `main`.
 
 ```tsx
 "use client";
-import { MintPage721, TLProvider } from "@transient-labs/tl-embeds";
+import { MintPage721, TLProvider } from "@transientlabs/tl-embeds";
 
 // Inside your app's WagmiProvider + QueryClientProvider
 <TLProvider
@@ -160,8 +160,8 @@ so they match your app automatically. Add this to your global CSS after
 `@import "tailwindcss";`:
 
 ```css
-@import "@transient-labs/tl-embeds/theme.css";                 /* the few tokens shadcn doesn't define */
-@source "../node_modules/@transient-labs/tl-embeds/dist-lib";  /* path from this CSS file to the package */
+@import "@transientlabs/tl-embeds/theme.css";                 /* the few tokens shadcn doesn't define */
+@source "../node_modules/@transientlabs/tl-embeds/dist-lib";  /* path from this CSS file to the package */
 ```
 
 The `tl-*` override classes below work the same way.
