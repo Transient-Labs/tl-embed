@@ -16,7 +16,7 @@ jobs:
 
     steps:
       - name: Checkout the release tag
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check the tag matches package.json
         id: version_check
@@ -43,29 +43,35 @@ jobs:
         run: bun run build && bun run build:lib
 
       - name: Set up Node for npm
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: lts/*
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false # no dependency cache in a publish job
 
-      # trusted publishing needs npm 11.5.1 or later
+      # trusted publishing and npm stage need a recent npm, newer than the one bundled with Node
       - name: Update npm
         run: npm install -g npm@latest
 
-      # Authenticates with OIDC via the trusted publisher set up on npmjs.com, no token.
-      # Already built above, so skip prepack. Skips a version that is already on npm
-      # (published by hand, or by an earlier run that failed after publishing).
-      # A GitHub pre-release publishes under the "next" dist-tag instead of "latest".
-      - name: Publish npm package
+      # Stages the version on npm via the trusted publisher (OIDC, no token). It is not
+      # public until a maintainer approves it with 2FA:
+      #   npm stage list @transientlabs/tl-embeds
+      #   npm stage approve <stage-id>
+      # Already built above, so skip prepack. Skips a version that is already on npm.
+      # A GitHub pre-release stages under the "next" dist-tag instead of "latest".
+      - name: Stage npm package
         env:
           VERSION: ${{ steps.version_check.outputs.version }}
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
           NAME=$(jq -r .name package.json)
           if [ "$(npm view "$NAME@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
-            echo "$NAME@$VERSION is already on npm. Skipping publish."
-          elif [ "$PRERELEASE" = "true" ]; then
-            npm publish --ignore-scripts --tag next
-          else
-            npm publish --ignore-scripts
+            echo "$NAME@$VERSION is already on npm. Skipping."
+            exit 0
           fi
+          if [ "$PRERELEASE" = "true" ]; then
+            npm stage publish --ignore-scripts --tag next
+          else
+            npm stage publish --ignore-scripts
+          fi
+          echo "::notice::$NAME@$VERSION is staged. Approve it with: npm stage list $NAME, then npm stage approve <stage-id>"
