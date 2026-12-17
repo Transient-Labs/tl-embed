@@ -9,6 +9,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: npm
     permissions:
       contents: read
       id-token: write # npm trusted publishing (OIDC) and provenance
