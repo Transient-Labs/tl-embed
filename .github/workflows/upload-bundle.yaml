@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # push the version tag and create the release
-      packages: write # publish the npm package to GitHub Packages
+      id-token: write # npm trusted publishing (OIDC) and provenance
 
     steps:
       - name: Checkout code
@@ -43,9 +43,10 @@ jobs:
         if: steps.version_check.outputs.continue == 'true'
         run: bun install --frozen-lockfile
 
+      # dist/cdn (web components) and dist-lib (React package)
       - name: Build project
         if: steps.version_check.outputs.continue == 'true'
-        run: bun run build
+        run: bun run build && bun run build:lib
 
       - name: Upload dist folder to BunnyCDN
         if: steps.version_check.outputs.continue == 'true'
@@ -55,20 +56,23 @@ jobs:
           BUNNY_ACCESS_KEY: ${{ secrets.BUNNY_ACCESS_KEY }}
           BUNNY_STORAGE_ZONE: transientlabs
 
-      - name: Set up Node for GitHub Packages
+      - name: Set up Node for npm
         if: steps.version_check.outputs.continue == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://npm.pkg.github.com
-          scope: '@transient-labs'
+          registry-url: https://registry.npmjs.org
 
-      # prepack runs build:lib
-      - name: Publish npm package to GitHub Packages
+      # trusted publishing needs npm 11.5.1 or later
+      - name: Update npm
         if: steps.version_check.outputs.continue == 'true'
-        run: npm publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_GH_TOKEN }}
+        run: npm install -g npm@latest
+
+      # Authenticates with OIDC via the trusted publisher set up on npmjs.com, no token.
+      # Already built above, so skip prepack.
+      - name: Publish npm package
+        if: steps.version_check.outputs.continue == 'true'
+        run: npm publish --ignore-scripts
 
       - name: Tag this version
         if: steps.version_check.outputs.continue == 'true'

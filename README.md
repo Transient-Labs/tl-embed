@@ -65,6 +65,10 @@ flow.
 </head>
 ```
 
+The same files are in the npm package, so any npm CDN serves them too, e.g.
+`https://cdn.jsdelivr.net/npm/@transient-labs/tl-embeds@[version]/dist/cdn/index.js`
+(and `index.css`).
+
 ### 2. Add the elements you want (in the `<body>`)
 
 Each element is configured with HTML attributes (`chain-id`, `contract-address`,
@@ -116,22 +120,14 @@ package and render the React components inside your `WagmiProvider` instead of
 loading the web components. They use your wagmi config, so wallet state is shared
 with the rest of your app and your own connect button. ConnectKit is not included.
 
-The package is published privately to GitHub Packages. Add an `.npmrc` to your app
-with a GitHub token that has `read:packages`:
-
-```
-@transient-labs:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=<token>
-```
-
 ```sh
 bun add @transient-labs/tl-embeds
 ```
 
 Peer dependencies: `react` 19, `wagmi` 2, `viem` 2 and `@tanstack/react-query` 5.
 
-A new version is published (alongside the CDN bundle) whenever `version` in
-`package.json` is bumped on `main`.
+A new version is published to npm (alongside the CDN bundle) whenever `version`
+in `package.json` is bumped on `main`.
 
 ```tsx
 "use client";
@@ -697,3 +693,7 @@ reports the mint completed; `sender` is still the wallet that paid. A mint that
 was refunded or failed does not fire an event. `logs` is an empty array if the
 mint transaction's receipt can't be fetched, so don't rely on it being
 non-empty.
+
+## License
+
+[MIT](LICENSE)

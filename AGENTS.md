@@ -12,7 +12,7 @@ This repo uses React + Vite to build custom html components for Transient Web3 i
 - Package manager: **Bun** (do not use `npm`, `yarn`, or `pnpm`; the repo ships a `bun.lock`)
 - Install deps: `bun install`
 - Dev server: `bun run dev`
-- Builds: `bun run build` (web components for the CDN, entry `src/main.tsx`) and `bun run build:lib` (npm package of React components, entry `src/index.ts`, config `vite.lib.config.ts`, output `dist-lib/`)
+- Builds: `bun run build` (web components for the CDN, entry `src/main.tsx`, output `dist/cdn/`; also shipped in the npm package) and `bun run build:lib` (npm package of React components, entry `src/index.ts`, config `vite.lib.config.ts`, output `dist-lib/`)
 
 ## Project structure
 

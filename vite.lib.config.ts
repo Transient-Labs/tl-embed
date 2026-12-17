@@ -29,7 +29,7 @@ export default defineConfig({
   build: {
     outDir: "dist-lib",
     copyPublicDir: false,
-    minify: false,
+    minify: true,
     sourcemap: true,
     lib: {
       entry: "src/index.ts",

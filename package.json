@@ -1,16 +1,31 @@
 {
   "name": "@transient-labs/tl-embeds",
-  "version": "1.14.1",
+  "version": "1.15.0",
+  "description": "Drop-in Web3 building blocks (auctions, mints, send and receive) as web components and React components.",
+  "license": "MIT",
+  "keywords": [
+    "web3",
+    "nft",
+    "web-components",
+    "react",
+    "wagmi",
+    "ethereum"
+  ],
+  "homepage": "https://github.com/Transient-Labs/tl-embed#readme",
+  "bugs": {
+    "url": "https://github.com/Transient-Labs/tl-embed/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Transient-Labs/tl-embed.git"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public"
   },
   "type": "module",
   "files": [
-    "dist-lib"
+    "dist-lib",
+    "dist/cdn"
   ],
   "sideEffects": [
     "*.css"
@@ -32,7 +47,7 @@
     "prepare": "node .husky/install.mjs",
     "preview": "vite preview",
     "build:lib": "vite build -c vite.lib.config.ts",
-    "prepack": "bun run build:lib"
+    "prepack": "bun run build && bun run build:lib"
   },
   "dependencies": {
     "@openzeppelin/merkle-tree": "^1.0.8",

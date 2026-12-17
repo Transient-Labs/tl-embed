@@ -5,7 +5,7 @@ const storageZoneName = process.env.BUNNY_STORAGE_ZONE;
 const accessKey = process.env.BUNNY_ACCESS_KEY;
 const region = process.env.BUNNY_REGION || "";
 
-uploadToBunny(`./dist/v${pkg.version}`, `embeds/v${pkg.version}`, {
+uploadToBunny("./dist/cdn", `embeds/v${pkg.version}`, {
   storageZoneName,
   accessKey,
   region,
