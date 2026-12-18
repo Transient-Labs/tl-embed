@@ -8,7 +8,7 @@ import {
 import { Caption } from "@/components/ui/typography";
 import { PayChain } from "@/lib/relay";
 import { formatEthDisplay } from "@/lib/utils";
-import type { Execute } from "@relayprotocol/relay-sdk";
+import type { Quote } from "@relayprotocol/relay-sdk";
 import { CheckIcon } from "lucide-react";
 import { ChainIcon } from "@/components/mint/ChainIcon";
 
@@ -28,7 +28,7 @@ export const PayOnSelect = ({
   onPayChainChange: (chainId: number) => void;
   destinationChainId: number;
   isCrossChain: boolean;
-  quote?: Execute;
+  quote?: Quote;
   quoteLoading: boolean;
   quoteError: Error | null;
   disabled?: boolean;
