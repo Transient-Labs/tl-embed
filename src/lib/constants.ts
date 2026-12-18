@@ -17,6 +17,7 @@ export function isTestnetMode() {
   return getConfig()?.testnet ?? false;
 }
 
+
 export const knownPhrases = [
   {
     phrase: "User rejected the request",

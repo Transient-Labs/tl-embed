@@ -5,9 +5,11 @@ import {
   createClient,
   getClient,
   MAINNET_RELAY_API,
-  TESTNET_RELAY_API,
+  MAINNET_RELAY_WS,
+  TESTNET_RELAY_WS,
   type Execute,
   type ProgressData,
+  type Quote,
   type RelayAPIChain,
 } from "@relayprotocol/relay-sdk";
 import { Address, Chain, Hex, WalletClient, zeroAddress } from "viem";
@@ -42,6 +44,15 @@ export class RelayPendingError extends Error {
   }
 }
 
+/**
+ * Transient's Relay proxy, needed for relay-authenticated calls like quote/v3.
+ */
+function relayApiUrl() {
+  return isTestnetMode()
+    ? "https://api-dev.transient.xyz/v1/relay"
+    : "https://api.transient.xyz/v1/relay";
+}
+
 let relayClientKey: string | undefined;
 
 /**
@@ -51,7 +62,8 @@ let relayClientKey: string | undefined;
 function relayClient(chains: readonly Chain[]) {
   const key = `${isTestnetMode()}:${chains.map((chain) => chain.id).join(",")}`;
   if (key !== relayClientKey) {
-    const client = createClient({
+    createClient({
+      source: "transient.xyz",
       baseApiUrl: relayApiUrl(),
       // Override the viem chain's default RPC so the SDK never falls back to viem's
       // public defaults (e.g. eth.merkle.io) when it creates its own clients
@@ -65,22 +77,22 @@ function relayClient(chains: readonly Chain[]) {
           },
         }),
       ),
-      pollingInterval: 2_000,
+      pollingInterval: 3_000,
       maxPollingAttemptsBeforeTimeout: 300, // ~10 minutes
+      // Execution status streams straight from Relay's websocket instead of polling
+      // through the proxy; polling is only the SDK's fallback. The url must be set for
+      // testnet, since the SDK defaults to the mainnet socket.
+      websocket: {
+        enabled: true,
+        url: isTestnetMode() ? TESTNET_RELAY_WS : MAINNET_RELAY_WS,
+      },
     });
-
-    // NOTE: the SDK forwards `source` as `referrer`, which the API rejects without an
-    // API key ("Please provide an api key"). When no source is passed the SDK defaults it
-    // to `location.hostname`, so it has to be cleared after creating the client.
-    client.source = undefined;
     relayClientKey = key;
   }
   return getClient();
 }
 
-function relayApiUrl() {
-  return isTestnetMode() ? TESTNET_RELAY_API : MAINNET_RELAY_API;
-}
+
 
 /**
  * Chains the user can pay on: the intersection of the wagmi config chains and the
@@ -176,7 +188,7 @@ export async function executeMint({
   onProgress,
 }: {
   chains: readonly Chain[];
-  quote: Execute;
+  quote: Quote;
   wallet: WalletClient;
   destinationChainId: number;
   onProgress?: (message: RelayProgressMessage) => void;
@@ -283,6 +295,7 @@ export function relayRequestUrl(requestId: string) {
 
 /**
  * USD price of ETH (always read from mainnet, testnet prices are meaningless).
+ * Fetched from Relay directly, the proxy doesn't expose this endpoint.
  */
 export async function getEthUsdPrice() {
   const r = await fetch(
